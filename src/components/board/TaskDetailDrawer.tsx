@@ -1,7 +1,15 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useTransition } from "react";
+import React, {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check, RotateCcw, Send, Trash2, X } from "lucide-react";
 import {
   addTaskComment,
@@ -9,6 +17,7 @@ import {
   reviewTask,
   updateTask,
 } from "@/app/actions/tasks";
+import { useAppPreferences } from "@/components/providers/AppProvider";
 import { NeoButton } from "@/components/ui/NeoButton";
 import { NeoBadge } from "@/components/ui/NeoBadge";
 import { NeoAvatar } from "@/components/ui/NeoAvatar";
@@ -50,9 +59,23 @@ function formatShortTime(ts: string): string {
   return match ? match[1] : ts.slice(0, 10);
 }
 
+const emptySubscribe = () => () => {};
+
+function useIsMounted(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+}
+
 export function TaskDetailDrawer(props: TaskDetailDrawerProps) {
   const { task, onClose } = props;
   const taskId = task?.id ?? null;
+  const mounted = useIsMounted();
+  const { isReducedEffects } = useAppPreferences();
+  const prefersReducedMotion = useReducedMotion();
+  const shouldReduceMotion = isReducedEffects || Boolean(prefersReducedMotion);
   const asideRef = useRef<HTMLElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -116,22 +139,57 @@ export function TaskDetailDrawer(props: TaskDetailDrawerProps) {
     };
   }, [taskId, onClose]);
 
-  if (!task) return null;
+  if (!mounted) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-ink/35">
-      <div className="flex-1" onClick={onClose} aria-hidden="true" />
-      <aside
-        ref={asideRef}
-        tabIndex={-1}
-        className="neo-raised-lg w-full max-w-[480px] h-full rounded-none rounded-l-[12px] flex flex-col overflow-hidden outline-none"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Task ${task.code}`}
-      >
-        <TaskDetailDrawerContent key={task.id} {...props} task={task} />
-      </aside>
-    </div>
+  return createPortal(
+    <AnimatePresence>
+      {task && (
+        <div
+          key="task-detail-drawer"
+          className="fixed inset-0 z-50 flex justify-end overflow-hidden"
+        >
+          <motion.div
+            aria-hidden="true"
+            onClick={onClose}
+            className="absolute inset-0 bg-ink/35"
+            initial={{ opacity: 0 }}
+            animate={{
+              opacity: 1,
+              transition: {
+                duration: shouldReduceMotion ? 0.08 : 0.15,
+                ease: "easeOut",
+              },
+            }}
+            exit={{
+              opacity: 0,
+              transition: {
+                duration: shouldReduceMotion ? 0.08 : 0.12,
+                ease: "easeIn",
+              },
+            }}
+          />
+          <motion.aside
+            ref={asideRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Task ${task.code}`}
+            initial={shouldReduceMotion ? { opacity: 0 } : { x: "100%" }}
+            animate={shouldReduceMotion ? { opacity: 1 } : { x: 0 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { x: "100%" }}
+            transition={
+              shouldReduceMotion
+                ? { duration: 0.08 }
+                : { type: "spring", stiffness: 380, damping: 36, mass: 0.9 }
+            }
+            className="relative neo-raised-lg w-full max-w-[480px] h-full rounded-none rounded-l-[12px] flex flex-col overflow-hidden outline-none"
+          >
+            <TaskDetailDrawerContent key={task.id} {...props} task={task} />
+          </motion.aside>
+        </div>
+      )}
+    </AnimatePresence>,
+    document.body
   );
 }
 

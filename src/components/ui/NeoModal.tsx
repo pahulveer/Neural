@@ -1,8 +1,21 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
+import { useAppPreferences } from "@/components/providers/AppProvider";
 import { cn } from "@/lib/utils";
+
+const emptySubscribe = () => () => {};
+
+function useIsMounted(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+}
 
 interface NeoModalProps {
   open: boolean;
@@ -21,6 +34,10 @@ export function NeoModal({
   maxWidthClass = "max-w-md",
   children,
 }: NeoModalProps) {
+  const mounted = useIsMounted();
+  const { isReducedEffects } = useAppPreferences();
+  const prefersReducedMotion = useReducedMotion();
+  const shouldReduceMotion = isReducedEffects || Boolean(prefersReducedMotion);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -84,50 +101,91 @@ export function NeoModal({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/35"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className={cn(
-          "neo-raised-lg w-full overflow-hidden flex flex-col max-h-[90vh] outline-none",
-          maxWidthClass
-        )}
-      >
-        <header className="px-5 py-3.5 border-b border-hairline flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="font-display text-base font-bold tracking-tight text-ink truncate">
-              {title}
-            </h2>
-            {subtitle && (
-              <p className="font-mono text-[11px] text-ink-muted uppercase tracking-wider truncate mt-0.5">
-                {subtitle}
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <div
+          key="neo-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        >
+          <motion.div
+            aria-hidden="true"
             onClick={onClose}
-            aria-label="Close modal"
-            className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[8px] text-ink-muted hover:text-ink hover:bg-inset/70 transition-colors cursor-pointer"
+            className="absolute inset-0 bg-ink/35"
+            initial={{ opacity: 0 }}
+            animate={{
+              opacity: 1,
+              transition: {
+                duration: shouldReduceMotion ? 0.08 : 0.15,
+                ease: "easeOut",
+              },
+            }}
+            exit={{
+              opacity: 0,
+              transition: {
+                duration: shouldReduceMotion ? 0.08 : 0.12,
+                ease: "easeIn",
+              },
+            }}
+          />
+          <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            initial={
+              shouldReduceMotion
+                ? { opacity: 0 }
+                : { opacity: 0, y: 8, scale: 0.97 }
+            }
+            animate={
+              shouldReduceMotion
+                ? { opacity: 1 }
+                : { opacity: 1, y: 0, scale: 1 }
+            }
+            exit={
+              shouldReduceMotion
+                ? { opacity: 0 }
+                : { opacity: 0, y: 6, scale: 0.98 }
+            }
+            transition={
+              shouldReduceMotion
+                ? { duration: 0.08 }
+                : { type: "spring", stiffness: 420, damping: 34, mass: 0.8 }
+            }
+            className={cn(
+              "relative neo-raised-lg w-full overflow-hidden flex flex-col max-h-[90vh] outline-none",
+              maxWidthClass
+            )}
           >
-            <X className="w-4 h-4" strokeWidth={2} />
-          </button>
-        </header>
-        <div className="p-5 overflow-y-auto">{children}</div>
-      </div>
-    </div>
+            <header className="px-5 py-3.5 border-b border-hairline flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="font-display text-base font-bold tracking-tight text-ink truncate">
+                  {title}
+                </h2>
+                {subtitle && (
+                  <p className="font-mono text-[11px] text-ink-muted uppercase tracking-wider truncate mt-0.5">
+                    {subtitle}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close modal"
+                className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[8px] text-ink-muted hover:text-ink hover:bg-inset/70 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" strokeWidth={2} />
+              </button>
+            </header>
+            <div className="p-5 overflow-y-auto">{children}</div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>,
+    document.body
   );
 }
