@@ -78,11 +78,6 @@ function LoginForm() {
               graphs, and side-by-side peer review.
             </p>
           </div>
-
-          <div className="neo-inset p-3 font-mono text-[11px] text-ink-muted space-y-1">
-            <div>DEMO // @sato (LEAD) · @lin (RESEARCHER)</div>
-            <div>PASS // password123</div>
-          </div>
         </NeoCard>
 
         {/* Right Sign-In Card */}
@@ -92,9 +87,6 @@ function LoginForm() {
           bodyClassName="p-7 flex flex-col justify-center"
         >
           <div className="border-b border-hairline pb-4 mb-5">
-            <div className="font-mono text-[10px] uppercase tracking-widest text-ink-muted mb-1">
-              ACCESS // LAB WORKSPACE
-            </div>
             <h2 className="font-display text-2xl font-bold tracking-tight text-ink">
               Sign in to Neural
             </h2>
