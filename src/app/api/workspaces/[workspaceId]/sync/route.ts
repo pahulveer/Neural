@@ -114,7 +114,15 @@ export async function GET(
       latestRef[0]?.createdAt ?? "",
     ].filter(Boolean);
 
-    const latestUpdateTimestamp = timestamps.sort().pop() ?? "";
+    let latestUpdateTimestamp = "";
+    let latestMs = -1;
+    for (const ts of timestamps) {
+      const ms = Date.parse(ts);
+      if (!Number.isNaN(ms) && ms > latestMs) {
+        latestMs = ms;
+        latestUpdateTimestamp = ts;
+      }
+    }
 
     return NextResponse.json({
       activeMembers,

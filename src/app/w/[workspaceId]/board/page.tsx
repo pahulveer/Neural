@@ -9,11 +9,13 @@ import type { BoardTask } from "@/components/board/types";
 
 async function BoardPageInner({
   params,
+  searchParams,
 }: {
   params: Promise<{ workspaceId: string }>;
+  searchParams: Promise<{ task?: string }>;
 }) {
   await connection();
-  const { workspaceId } = await params;
+  const [{ workspaceId }, sp] = await Promise.all([params, searchParams]);
   const { user: currentUser, member } =
     await requireWorkspaceMember(workspaceId);
 
@@ -61,10 +63,20 @@ async function BoardPageInner({
     commentCount: commentCounts.get(t.id) ?? 0,
   }));
 
+  const taskQuery = sp.task?.trim().toLowerCase();
+  const matchedTask = taskQuery
+    ? initialTasks.find(
+        (t) =>
+          t.id.toLowerCase() === taskQuery ||
+          t.code.toLowerCase() === taskQuery
+      ) ?? null
+    : null;
+
   return (
     <KanbanBoardClient
       workspaceId={workspaceId}
       initialTasks={initialTasks}
+      initialSelectedTaskId={matchedTask?.id ?? null}
       comments={commentRows.map((c) => ({
         id: c.id,
         taskId: c.taskId,
@@ -98,12 +110,14 @@ function BoardFallback() {
 
 export default function WorkspaceBoardPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ workspaceId: string }>;
+  searchParams: Promise<{ task?: string }>;
 }) {
   return (
     <Suspense fallback={<BoardFallback />}>
-      <BoardPageInner params={params} />
+      <BoardPageInner params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

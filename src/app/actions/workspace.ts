@@ -11,8 +11,10 @@ import {
   workspaceMembers,
   workspaces,
 } from "@/db/schema";
+import { createId } from "@/lib/utils";
 import {
   getCurrentUser,
+  mapWorkspaceAuthError,
   requireWorkspaceMember,
 } from "@/lib/workspace-auth";
 
@@ -48,7 +50,7 @@ export async function createWorkspaceAction(
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 28);
-  const workspaceId = `ws-${slug || "lab"}-${Date.now().toString(36)}`;
+  const workspaceId = createId(`ws-${slug || "lab"}`);
   const formattedCode = parsed.data.code.toUpperCase();
 
   await db.insert(workspaces).values({
@@ -61,14 +63,14 @@ export async function createWorkspaceAction(
   });
 
   await db.insert(workspaceMembers).values({
-    id: `wm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: createId("wm"),
     workspaceId,
     userId: currentUser.id,
     role: parsed.data.role,
   });
 
   await db.insert(milestones).values({
-    id: `ms-${Date.now()}`,
+    id: createId("ms"),
     workspaceId,
     title: "Initialize research protocol & baseline dataset",
     completed: false,
@@ -122,6 +124,10 @@ export async function joinByTokenAction(
     return { ok: false, error: "This invite link has expired." };
   }
 
+  if (invite.invitedUserId && invite.invitedUserId !== currentUser.id) {
+    return { ok: false, error: "This invite is restricted to another user." };
+  }
+
   const [existingMember] = await db
     .select()
     .from(workspaceMembers)
@@ -140,7 +146,7 @@ export async function joinByTokenAction(
         : invite.defaultRole;
 
     await db.insert(workspaceMembers).values({
-      id: `wm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: createId("wm"),
       workspaceId: invite.workspaceId,
       userId: currentUser.id,
       role: assignedRole,
@@ -206,7 +212,7 @@ export async function respondToDirectInviteAction(input: {
 
   if (!existingMember) {
     await db.insert(workspaceMembers).values({
-      id: `wm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: createId("wm"),
       workspaceId: invite.workspaceId,
       userId: currentUser.id,
       role: invite.defaultRole,
@@ -234,13 +240,13 @@ export async function createLinkInviteAction(input: {
       ["LEAD"]
     );
 
-    const token = `nr-${Math.random().toString(36).slice(2, 8)}-${Date.now().toString(36)}`;
+    const token = createId("nr");
     const expiresAt = new Date(
       Date.now() + 14 * 24 * 60 * 60 * 1000
     ).toISOString();
 
     await db.insert(workspaceInvites).values({
-      id: `inv-${Date.now()}`,
+      id: createId("inv"),
       workspaceId: input.workspaceId,
       invitedByUserId: currentUser.id,
       invitedUserId: null,
@@ -257,7 +263,7 @@ export async function createLinkInviteAction(input: {
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Permission denied",
+      error: mapWorkspaceAuthError(err),
     };
   }
 }
@@ -285,7 +291,7 @@ export async function revokeInviteAction(input: {
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Permission denied",
+      error: mapWorkspaceAuthError(err),
     };
   }
 }
@@ -329,13 +335,13 @@ export async function inviteByUsernameAction(input: {
       };
     }
 
-    const token = `usr-${Math.random().toString(36).slice(2, 8)}-${Date.now().toString(36)}`;
+    const token = createId("usr");
     const expiresAt = new Date(
       Date.now() + 14 * 24 * 60 * 60 * 1000
     ).toISOString();
 
     await db.insert(workspaceInvites).values({
-      id: `inv-${Date.now()}`,
+      id: createId("inv"),
       workspaceId: input.workspaceId,
       invitedByUserId: currentUser.id,
       invitedUserId: target.id,
@@ -353,7 +359,7 @@ export async function inviteByUsernameAction(input: {
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Permission denied",
+      error: mapWorkspaceAuthError(err),
     };
   }
 }
@@ -366,15 +372,57 @@ export async function updateMemberRoleAction(input: {
   try {
     await requireWorkspaceMember(input.workspaceId, ["LEAD"]);
 
-    await db
-      .update(workspaceMembers)
-      .set({ role: input.role })
-      .where(
-        and(
-          eq(workspaceMembers.id, input.memberId),
-          eq(workspaceMembers.workspaceId, input.workspaceId)
+    const result = await db.transaction(async (tx) => {
+      const [target] = await tx
+        .select()
+        .from(workspaceMembers)
+        .where(
+          and(
+            eq(workspaceMembers.id, input.memberId),
+            eq(workspaceMembers.workspaceId, input.workspaceId)
+          )
         )
-      );
+        .limit(1);
+
+      if (!target) {
+        return { ok: false as const, error: "Member not found." };
+      }
+
+      if (target.role === "LEAD" && input.role !== "LEAD") {
+        const leads = await tx
+          .select({ id: workspaceMembers.id })
+          .from(workspaceMembers)
+          .where(
+            and(
+              eq(workspaceMembers.workspaceId, input.workspaceId),
+              eq(workspaceMembers.role, "LEAD")
+            )
+          );
+
+        if (leads.length <= 1) {
+          return {
+            ok: false as const,
+            error: "Cannot demote the only remaining LEAD in the workspace.",
+          };
+        }
+      }
+
+      await tx
+        .update(workspaceMembers)
+        .set({ role: input.role })
+        .where(
+          and(
+            eq(workspaceMembers.id, input.memberId),
+            eq(workspaceMembers.workspaceId, input.workspaceId)
+          )
+        );
+
+      return { ok: true as const };
+    });
+
+    if (!result.ok) {
+      return result;
+    }
 
     revalidatePath(`/w/${input.workspaceId}`);
     revalidatePath(`/w/${input.workspaceId}/team`);
@@ -382,7 +430,7 @@ export async function updateMemberRoleAction(input: {
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Permission denied",
+      error: mapWorkspaceAuthError(err),
     };
   }
 }
@@ -425,7 +473,7 @@ export async function removeMemberAction(input: {
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Permission denied",
+      error: mapWorkspaceAuthError(err),
     };
   }
 }
@@ -470,7 +518,7 @@ export async function updateWorkspaceAction(
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Permission denied",
+      error: mapWorkspaceAuthError(err),
     };
   }
 }
@@ -490,7 +538,7 @@ export async function deleteWorkspaceAction(input: {
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Permission denied",
+      error: mapWorkspaceAuthError(err),
     };
   }
 }

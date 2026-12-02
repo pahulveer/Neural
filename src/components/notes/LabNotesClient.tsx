@@ -20,6 +20,7 @@ import { NeoBadge } from "@/components/ui/NeoBadge";
 import { NeoButton } from "@/components/ui/NeoButton";
 import { NeoCard } from "@/components/ui/NeoCard";
 import { NeoInput } from "@/components/ui/NeoInput";
+import { NeoModal } from "@/components/ui/NeoModal";
 import { useToast } from "@/components/ui/NeoToast";
 import { cn } from "@/lib/utils";
 
@@ -90,9 +91,12 @@ export function LabNotesClient({
 
   // Mention picker state
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const autoSaveTimerRef = useRef<number | null>(null);
   const [mentionOpen, setMentionOpen] = useState(false);
   const [mentionQuery, setMentionQuery] = useState("");
   const [creatingNote, setCreatingNote] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletingNote, setDeletingNote] = useState(false);
 
   // Sync incoming server updates when not actively dirty
   const [prevInitialNotes, setPrevInitialNotes] = useState(initialNotes);
@@ -139,6 +143,10 @@ export function LabNotesClient({
 
   const persistNote = useCallback(
     async (noteId: string, title: string, content: string) => {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
       if (!canEdit || !noteId || !title.trim()) return;
       setSaveStatus("saving");
       const res = await updateNote({
@@ -172,11 +180,33 @@ export function LabNotesClient({
   // Debounced auto-save
   useEffect(() => {
     if (!canEdit || !activeNote || saveStatus !== "unsaved") return;
-    const timer = window.setTimeout(() => {
+    if (autoSaveTimerRef.current !== null) {
+      window.clearTimeout(autoSaveTimerRef.current);
+    }
+    autoSaveTimerRef.current = window.setTimeout(() => {
+      autoSaveTimerRef.current = null;
       persistNote(activeNote.id, draftTitle, draftContent);
     }, 900);
-    return () => window.clearTimeout(timer);
+    return () => {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+    };
   }, [canEdit, activeNote, draftTitle, draftContent, saveStatus, persistNote]);
+
+  // ⌘S / Ctrl+S manual save shortcut
+  useEffect(() => {
+    if (!canEdit || !activeNote) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        persistNote(activeNote.id, draftTitle, draftContent);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [canEdit, activeNote, draftTitle, draftContent, persistNote]);
 
   const handleCreateNote = async () => {
     if (!canEdit) return;
@@ -209,12 +239,15 @@ export function LabNotesClient({
   };
 
   const handleDeleteNote = async () => {
-    if (!canEdit || !activeNote) return;
+    if (!canEdit || !activeNote || deletingNote) return;
+    setDeletingNote(true);
     const res = await deleteNote({ workspaceId, noteId: activeNote.id });
+    setDeletingNote(false);
     if (!res.ok) {
       pushToast({ title: "Delete failed", detail: res.error, kind: "info" });
       return;
     }
+    setDeleteModalOpen(false);
     const remaining = notesList.filter((n) => n.id !== activeNote.id);
     setNotesList(remaining);
     if (remaining[0]) {
@@ -367,7 +400,7 @@ export function LabNotesClient({
                       <div className="font-sans text-xs font-bold truncate text-ink">
                         {note.title}
                       </div>
-                      <div className="font-mono text-[10px] text-ink-muted truncate mt-0.5">
+                      <div className="font-mono text-[11px] text-ink-muted truncate mt-0.5">
                         {note.updatedAt.slice(0, 16)}
                       </div>
                     </div>
@@ -407,7 +440,7 @@ export function LabNotesClient({
 
                 <div className="flex flex-wrap items-center gap-2">
                   {/* Save Status Indicator */}
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-ink-muted px-2">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-ink-muted px-2">
                     {saveStatus === "saving" && (
                       <>
                         <Loader2 className="w-3 h-3 animate-spin" strokeWidth={2} />
@@ -432,7 +465,7 @@ export function LabNotesClient({
                         onClick={() => setMode(m)}
                         disabled={!canEdit && m !== "preview"}
                         className={cn(
-                          "px-2.5 py-1 rounded-[6px] font-mono text-[10px] font-semibold uppercase tracking-wider cursor-pointer transition-all",
+                          "px-2.5 py-1 rounded-[6px] font-mono text-[11px] font-semibold uppercase tracking-wider cursor-pointer transition-all",
                           mode === m
                             ? "neo-pressed text-ink"
                             : "text-ink-muted hover:text-ink disabled:opacity-40 disabled:cursor-not-allowed"
@@ -463,6 +496,7 @@ export function LabNotesClient({
                           persistNote(activeNote.id, draftTitle, draftContent)
                         }
                         loading={saveStatus === "saving"}
+                        title="Save note (⌘S)"
                       >
                         <Save className="w-3.5 h-3.5" strokeWidth={2} />
                         Save
@@ -470,10 +504,12 @@ export function LabNotesClient({
                       <NeoButton
                         size="sm"
                         variant="ghost"
-                        onClick={handleDeleteNote}
+                        onClick={() => setDeleteModalOpen(true)}
                         title="Delete note"
+                        aria-label="Delete note"
+                        className="min-w-[36px] min-h-[36px] p-2"
                       >
-                        <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
+                        <Trash2 className="w-4 h-4" strokeWidth={2} />
                       </NeoButton>
                     </>
                   )}
@@ -664,6 +700,44 @@ export function LabNotesClient({
           )}
         </div>
       </div>
+
+      <NeoModal
+        open={deleteModalOpen}
+        onClose={() => {
+          if (!deletingNote) setDeleteModalOpen(false);
+        }}
+        title="Delete Lab Note"
+        subtitle={activeNote?.title}
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-ink-muted leading-relaxed">
+            This will permanently delete{" "}
+            <span className="font-semibold text-ink">{activeNote?.title}</span>.
+            This action cannot be undone.
+          </p>
+          <div className="flex justify-end gap-2 pt-2 border-t border-hairline">
+            <NeoButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={deletingNote}
+              onClick={() => setDeleteModalOpen(false)}
+            >
+              Cancel
+            </NeoButton>
+            <NeoButton
+              type="button"
+              variant="destructive"
+              size="sm"
+              loading={deletingNote}
+              disabled={deletingNote}
+              onClick={handleDeleteNote}
+            >
+              Delete Note
+            </NeoButton>
+          </div>
+        </div>
+      </NeoModal>
     </div>
   );
 }

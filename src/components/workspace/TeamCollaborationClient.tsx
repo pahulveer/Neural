@@ -95,10 +95,18 @@ export function TeamCollaborationClient({
 
   const handleCopy = async (token: string) => {
     const url = `${window.location.origin}/join/${token}`;
-    await navigator.clipboard.writeText(url);
-    setCopiedToken(token);
-    pushToast({ title: "Invite link copied", detail: `/join/${token}`, kind: "info" });
-    setTimeout(() => setCopiedToken(null), 1500);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedToken(token);
+      pushToast({ title: "Invite link copied", detail: `/join/${token}`, kind: "info" });
+      setTimeout(() => setCopiedToken(null), 1500);
+    } catch {
+      pushToast({
+        title: "Clipboard unavailable",
+        detail: `Copy manually: /join/${token}`,
+        kind: "info",
+      });
+    }
   };
 
   const handleCreateLink = () => {
@@ -248,7 +256,8 @@ export function TeamCollaborationClient({
                             disabled={isPending}
                             onClick={() => handleRemove(m.id)}
                             title="Remove member"
-                            className="p-1.5 text-ink-muted hover:text-ink cursor-pointer"
+                            aria-label="Remove member"
+                            className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[8px] text-ink-muted hover:text-[#B42318] hover:bg-inset/70 transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" strokeWidth={2} />
                           </button>
@@ -438,9 +447,10 @@ export function TeamCollaborationClient({
                             disabled={isPending}
                             onClick={() => handleRevoke(inv.id)}
                             title="Revoke link"
-                            className="p-1 text-ink-muted hover:text-ink cursor-pointer"
+                            aria-label="Revoke link"
+                            className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[8px] text-ink-muted hover:text-[#B42318] hover:bg-inset/70 transition-colors cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
+                            <Trash2 className="w-4 h-4" strokeWidth={2} />
                           </button>
                         )}
                       </div>

@@ -61,7 +61,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                     {t.title}
                   </div>
                   {t.detail && (
-                    <div className="font-mono text-[10px] text-ink-muted truncate mt-0.5">
+                    <div className="font-mono text-[11px] text-ink-muted truncate mt-0.5">
                       {t.detail}
                     </div>
                   )}
@@ -70,7 +70,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => dismiss(t.id)}
-                className="p-0.5 text-ink-muted hover:text-ink cursor-pointer shrink-0"
+                aria-label="Dismiss notification"
+                className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[8px] text-ink-muted hover:text-ink hover:bg-inset/70 cursor-pointer shrink-0"
               >
                 <X className="w-3.5 h-3.5" strokeWidth={2} />
               </button>

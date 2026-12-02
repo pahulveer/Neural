@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
   BackgroundVariant,
@@ -204,12 +204,32 @@ function NeuralGraphCanvas({
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
 
   // Sync incoming server updates from useWorkspaceSync
+  const prevInitialNodesRef = useRef(initialNodes);
+  const prevInitialEdgesRef = useRef(initialEdges);
   useEffect(() => {
-    setNodes(toFlowNodes(initialNodes, connectSourceId));
+    if (prevInitialNodesRef.current !== initialNodes) {
+      prevInitialNodesRef.current = initialNodes;
+      setNodes(toFlowNodes(initialNodes, connectSourceId));
+    }
   }, [initialNodes, connectSourceId, setNodes, toFlowNodes]);
 
   useEffect(() => {
-    setEdges(toFlowEdges(initialEdges));
+    setNodes((nds) =>
+      nds.map((n) => ({
+        ...n,
+        data: {
+          ...n.data,
+          isConnectSource: connectSourceId === n.id,
+        },
+      }))
+    );
+  }, [connectSourceId, setNodes]);
+
+  useEffect(() => {
+    if (prevInitialEdgesRef.current !== initialEdges) {
+      prevInitialEdgesRef.current = initialEdges;
+      setEdges(toFlowEdges(initialEdges));
+    }
   }, [initialEdges, setEdges, toFlowEdges]);
 
   // Add Node Modal state
@@ -235,9 +255,11 @@ function NeuralGraphCanvas({
   const [editEdgeLabel, setEditEdgeLabel] = useState("");
   const [savingInspector, setSavingInspector] = useState(false);
 
-  const [prevSelectedNode, setPrevSelectedNode] = useState(selectedNode);
-  if (selectedNode !== prevSelectedNode) {
-    setPrevSelectedNode(selectedNode);
+  const [prevSelectedNodeId, setPrevSelectedNodeId] = useState<string | null>(
+    null
+  );
+  if (selectedNodeId !== prevSelectedNodeId) {
+    setPrevSelectedNodeId(selectedNodeId);
     if (selectedNode) {
       setEditLabel(selectedNode.data.label);
       setEditType(selectedNode.data.nodeType);
@@ -245,9 +267,11 @@ function NeuralGraphCanvas({
     }
   }
 
-  const [prevSelectedEdge, setPrevSelectedEdge] = useState(selectedEdge);
-  if (selectedEdge !== prevSelectedEdge) {
-    setPrevSelectedEdge(selectedEdge);
+  const [prevSelectedEdgeId, setPrevSelectedEdgeId] = useState<string | null>(
+    null
+  );
+  if (selectedEdgeId !== prevSelectedEdgeId) {
+    setPrevSelectedEdgeId(selectedEdgeId);
     if (selectedEdge) {
       setEditEdgeLabel(selectedEdge.data?.label ?? "");
     }
@@ -593,10 +617,12 @@ function NeuralGraphCanvas({
               </NeoButton>
             </>
           )}
-          <NeoButton size="sm" variant="secondary" onClick={handleAutoLayout}>
-            <LayoutGrid className="w-3.5 h-3.5" strokeWidth={2} />
-            Auto-Layout
-          </NeoButton>
+          {canEdit && (
+            <NeoButton size="sm" variant="secondary" onClick={handleAutoLayout}>
+              <LayoutGrid className="w-3.5 h-3.5" strokeWidth={2} />
+              Auto-Layout
+            </NeoButton>
+          )}
           {canEdit && (selectedNode || selectedEdge) && (
             <NeoButton
               size="sm"
@@ -625,7 +651,7 @@ function NeuralGraphCanvas({
                   setSelectedNodeId(null);
                   setSelectedEdgeId(null);
                 }}
-                className="p-1 text-ink-muted hover:text-ink cursor-pointer"
+                className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[8px] text-ink-muted hover:text-ink hover:bg-inset/70 transition-colors cursor-pointer"
                 aria-label="Close inspector"
               >
                 <X className="w-4 h-4" strokeWidth={2} />
@@ -635,7 +661,7 @@ function NeuralGraphCanvas({
             {selectedNode && (
               <form onSubmit={handleSaveNodeInspector} className="space-y-3">
                 <div>
-                  <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
+                  <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
                     Label
                   </label>
                   <NeoInput
@@ -646,7 +672,7 @@ function NeuralGraphCanvas({
                   />
                 </div>
                 <div>
-                  <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
+                  <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
                     Node Type
                   </label>
                   <NeoSelect
@@ -661,7 +687,7 @@ function NeuralGraphCanvas({
                   </NeoSelect>
                 </div>
                 <div>
-                  <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
+                  <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
                     Linked Task / Reference
                   </label>
                   <NeoSelect
@@ -712,7 +738,7 @@ function NeuralGraphCanvas({
             {selectedEdge && (
               <form onSubmit={handleSaveEdgeInspector} className="space-y-3">
                 <div>
-                  <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
+                  <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
                     Relationship Label
                   </label>
                   <NeoInput
@@ -730,7 +756,7 @@ function NeuralGraphCanvas({
                         type="button"
                         onClick={() => setEditEdgeLabel(preset)}
                         className={cn(
-                          "px-2 py-0.5 rounded-full font-mono text-[10px] border border-ink cursor-pointer transition-colors",
+                          "px-2 py-0.5 rounded-full font-mono text-[11px] border border-ink cursor-pointer transition-colors",
                           editEdgeLabel === preset
                             ? "bg-ink text-surface"
                             : "bg-inset text-ink hover:bg-pressed"
@@ -772,7 +798,7 @@ function NeuralGraphCanvas({
       >
         <form onSubmit={handleCreateNode} className="space-y-4">
           <div>
-            <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
+            <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
               Node Type
             </label>
             <NeoSelect
@@ -786,7 +812,7 @@ function NeuralGraphCanvas({
             </NeoSelect>
           </div>
           <div>
-            <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
+            <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
               Node Label
             </label>
             <NeoInput
@@ -797,7 +823,7 @@ function NeuralGraphCanvas({
             />
           </div>
           <div>
-            <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
+            <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
               Link Existing Task or Reference (Optional)
             </label>
             <NeoSelect

@@ -42,8 +42,8 @@
   --color-ink-muted: var(--ink-muted);
   --color-hairline: var(--ink-hairline);
 
-  --font-sans: var(--font-balsamiq-sans, "Balsamiq Sans"), system-ui, sans-serif;
-  --font-display: var(--font-architects-daughter, "Architects Daughter"), var(--font-balsamiq-sans, "Balsamiq Sans"), system-ui, sans-serif;
+  --font-sans: var(--font-barlow, "Barlow"), system-ui, sans-serif;
+  --font-display: var(--font-barlow, "Barlow"), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono, "JetBrains Mono"), monospace;
 }
 

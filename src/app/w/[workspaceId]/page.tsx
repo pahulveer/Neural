@@ -147,7 +147,7 @@ async function WorkspaceDashboardContent({
 
         <div className="space-y-2">
           <NeoProgress value={progressPct} />
-          <div className="flex items-center justify-between font-mono text-[10px] text-ink-muted">
+          <div className="flex items-center justify-between font-mono text-[11px] text-ink-muted">
             <span>{progressPct}% COMPLETE</span>
             <span>{nodeRows.length} GRAPH NODES</span>
           </div>
@@ -163,7 +163,7 @@ async function WorkspaceDashboardContent({
         headerRight={
           <Link
             href={`/w/${workspaceId}/graph`}
-            className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted hover:text-ink transition-colors"
+            className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted hover:text-ink transition-colors"
           >
             <span>Open Canvas</span>
             <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={2} />
@@ -182,14 +182,14 @@ async function WorkspaceDashboardContent({
         headerRight={
           <Link
             href={`/w/${workspaceId}/board`}
-            className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted hover:text-ink transition-colors"
+            className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted hover:text-ink transition-colors"
           >
             <span>Full Board</span>
             <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={2} />
           </Link>
         }
       >
-        <div className="grid grid-cols-[68px_1fr_auto] items-center gap-3 px-5 py-2.5 border-b border-hairline font-mono text-[10px] font-semibold uppercase tracking-widest text-ink-muted">
+        <div className="grid grid-cols-[68px_1fr_auto] items-center gap-3 px-5 py-2.5 border-b border-hairline font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
           <span>ID</span>
           <span>TASK</span>
           <span>STATUS</span>
@@ -198,7 +198,7 @@ async function WorkspaceDashboardContent({
         <ul className="divide-y divide-hairline">
           {taskRows.length === 0 ? (
             <li className="px-5 py-6 text-center font-mono text-xs text-ink-muted">
-              No tasks yet. Click + New Node to add one.
+              No tasks yet. Open Quick Capture → Task to add your first task.
             </li>
           ) : (
             taskRows.map((task) => {
@@ -226,7 +226,9 @@ async function WorkspaceDashboardContent({
                         taskId={task.id}
                       />
                     ) : (
-                      <NeoBadge variant={badge.variant}>{badge.label}</NeoBadge>
+                      <NeoBadge variant={badge.variant} status={task.status}>
+                        {badge.label}
+                      </NeoBadge>
                     )}
                   </div>
                 </li>
@@ -245,7 +247,7 @@ async function WorkspaceDashboardContent({
         headerRight={
           <Link
             href={`/w/${workspaceId}/notes`}
-            className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted hover:text-ink transition-colors"
+            className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted hover:text-ink transition-colors"
           >
             <span>Lab Notes</span>
             <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={2} />
@@ -269,7 +271,7 @@ async function WorkspaceDashboardContent({
                   <span className="font-sans text-xs font-bold text-ink truncate">
                     {cmt.authorName}
                   </span>
-                  <span className="font-mono text-[10px] text-ink-muted shrink-0">
+                  <span className="font-mono text-[11px] text-ink-muted shrink-0">
                     {formatShortTime(cmt.createdAt)}
                   </span>
                 </div>

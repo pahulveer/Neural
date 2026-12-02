@@ -1,10 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { comments, tasks, user } from "@/db/schema";
+import { comments, tasks, user, workspaceMembers } from "@/db/schema";
+import { createId } from "@/lib/utils";
 import { requireWorkspaceMember } from "@/lib/workspace-auth";
 
 export type TaskActionResult =
@@ -23,7 +24,7 @@ function toInitials(name: string): string {
 }
 
 function nowStamp(): string {
-  return new Date().toISOString().slice(0, 19).replace("T", " ");
+  return new Date().toISOString();
 }
 
 const createTaskSchema = z.object({
@@ -56,15 +57,26 @@ export async function createTask(
     let assigneeName = currentUser.name;
 
     if (parsed.data.assigneeUserId) {
-      const [found] = await db
+      const [memberRow] = await db
         .select({ id: user.id, name: user.name })
-        .from(user)
-        .where(eq(user.id, parsed.data.assigneeUserId))
+        .from(workspaceMembers)
+        .innerJoin(user, eq(workspaceMembers.userId, user.id))
+        .where(
+          and(
+            eq(workspaceMembers.workspaceId, parsed.data.workspaceId),
+            eq(workspaceMembers.userId, parsed.data.assigneeUserId)
+          )
+        )
         .limit(1);
-      if (found) {
-        assigneeId = found.id;
-        assigneeName = found.name;
+
+      if (!memberRow) {
+        return {
+          ok: false,
+          error: "Assignee must be a member of this workspace.",
+        };
       }
+      assigneeId = memberRow.id;
+      assigneeName = memberRow.name;
     }
 
     const existing = await db
@@ -81,7 +93,7 @@ export async function createTask(
       }
     }
 
-    const id = `task-${Date.now()}`;
+    const id = createId("task");
     await db.insert(tasks).values({
       id,
       code: `NR-${maxNum + 1}`,
@@ -147,17 +159,32 @@ export async function updateTask(
       updatedAt: nowStamp(),
     };
 
-    if (parsed.data.assigneeUserId) {
-      const [found] = await db
+    if (parsed.data.assigneeUserId === null) {
+      updateValues.assigneeUserId = null;
+      updateValues.assigneeName = "Unassigned";
+      updateValues.assigneeInitials = "--";
+    } else if (parsed.data.assigneeUserId) {
+      const [memberRow] = await db
         .select({ id: user.id, name: user.name })
-        .from(user)
-        .where(eq(user.id, parsed.data.assigneeUserId))
+        .from(workspaceMembers)
+        .innerJoin(user, eq(workspaceMembers.userId, user.id))
+        .where(
+          and(
+            eq(workspaceMembers.workspaceId, parsed.data.workspaceId),
+            eq(workspaceMembers.userId, parsed.data.assigneeUserId)
+          )
+        )
         .limit(1);
-      if (found) {
-        updateValues.assigneeUserId = found.id;
-        updateValues.assigneeName = found.name;
-        updateValues.assigneeInitials = toInitials(found.name);
+
+      if (!memberRow) {
+        return {
+          ok: false,
+          error: "Assignee must be a member of this workspace.",
+        };
       }
+      updateValues.assigneeUserId = memberRow.id;
+      updateValues.assigneeName = memberRow.name;
+      updateValues.assigneeInitials = toInitials(memberRow.name);
     }
 
     await db
@@ -206,14 +233,69 @@ export async function moveTask(
       "RESEARCHER",
     ]);
 
+    const uniqueIds = Array.from(new Set(parsed.data.orderedTaskIds));
+    const workspaceTasks = await db
+      .select({ id: tasks.id, status: tasks.status })
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.workspaceId, parsed.data.workspaceId),
+          inArray(tasks.id, uniqueIds)
+        )
+      );
+
+    if (workspaceTasks.length !== uniqueIds.length) {
+      return {
+        ok: false,
+        error: "One or more tasks do not belong to this workspace.",
+      };
+    }
+
+    const [movedTask] = await db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.id, parsed.data.taskId),
+          eq(tasks.workspaceId, parsed.data.workspaceId)
+        )
+      )
+      .limit(1);
+
+    if (!movedTask) {
+      return { ok: false, error: "Task not found in this workspace." };
+    }
+
+    const invalidStatusTask = workspaceTasks.find(
+      (t) => t.id !== parsed.data.taskId && t.status !== parsed.data.targetStatus
+    );
+    if (invalidStatusTask) {
+      return {
+        ok: false,
+        error: "Cannot reorder tasks from another column.",
+      };
+    }
+
     const ts = nowStamp();
     await db.transaction(async (tx) => {
-      for (let idx = 0; idx < parsed.data.orderedTaskIds.length; idx++) {
-        const id = parsed.data.orderedTaskIds[idx];
+      await tx
+        .update(tasks)
+        .set({
+          status: parsed.data.targetStatus,
+          updatedAt: ts,
+        })
+        .where(
+          and(
+            eq(tasks.id, parsed.data.taskId),
+            eq(tasks.workspaceId, parsed.data.workspaceId)
+          )
+        );
+
+      for (let idx = 0; idx < uniqueIds.length; idx++) {
+        const id = uniqueIds[idx];
         await tx
           .update(tasks)
           .set({
-            status: parsed.data.targetStatus,
             order: idx,
             updatedAt: ts,
           })
@@ -262,6 +344,13 @@ export async function deleteTask(input: {
 
     if (!task) {
       return { ok: false, error: "Task not found." };
+    }
+
+    if (task.status !== "review") {
+      return {
+        ok: false,
+        error: "Only tasks currently in review can be approved or returned.",
+      };
     }
 
     const canDelete =
@@ -319,6 +408,13 @@ export async function reviewTask(
       return { ok: false, error: "Task not found." };
     }
 
+    if (task.status !== "review") {
+      return {
+        ok: false,
+        error: "Only tasks currently in review can be approved or returned.",
+      };
+    }
+
     const nextStatus =
       parsed.data.decision === "approve" ? "done" : "in_progress";
     const ts = nowStamp();
@@ -339,7 +435,7 @@ export async function reviewTask(
         : `${prefix} Returned to In Progress for revision.`;
 
     await db.insert(comments).values({
-      id: `cmt-${Date.now()}`,
+      id: createId("cmt"),
       workspaceId: parsed.data.workspaceId,
       taskId: task.id,
       authorUserId: currentUser.id,
@@ -385,7 +481,22 @@ export async function addTaskComment(
       parsed.data.workspaceId
     );
 
-    const id = `cmt-${Date.now()}`;
+    const [task] = await db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.id, parsed.data.taskId),
+          eq(tasks.workspaceId, parsed.data.workspaceId)
+        )
+      )
+      .limit(1);
+
+    if (!task) {
+      return { ok: false, error: "Task not found in this workspace." };
+    }
+
+    const id = createId("cmt");
     await db.insert(comments).values({
       id,
       workspaceId: parsed.data.workspaceId,

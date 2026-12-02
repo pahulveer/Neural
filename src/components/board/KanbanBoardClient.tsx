@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useMemo, useState, useTransition } from "react";
+import React, { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   DndContext,
   DragOverlay,
+  KeyboardSensor,
   PointerSensor,
   closestCorners,
   useSensor,
@@ -13,7 +14,7 @@ import {
   type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { arrayMove } from "@dnd-kit/sortable";
+import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { Plus, Search } from "lucide-react";
 import { createTask, moveTask } from "@/app/actions/tasks";
 import { NeoButton } from "@/components/ui/NeoButton";
@@ -41,6 +42,7 @@ interface KanbanBoardClientProps {
   members: BoardMember[];
   currentUserId: string;
   currentUserRole: MemberRole;
+  initialSelectedTaskId?: string | null;
 }
 
 export function KanbanBoardClient({
@@ -50,6 +52,7 @@ export function KanbanBoardClient({
   members,
   currentUserId,
   currentUserRole,
+  initialSelectedTaskId = null,
 }: KanbanBoardClientProps) {
   const router = useRouter();
   const { pushToast } = useToast();
@@ -58,7 +61,9 @@ export function KanbanBoardClient({
   const [dragOriginStatus, setDragOriginStatus] = useState<TaskStatus | null>(
     null
   );
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(
+    initialSelectedTaskId
+  );
   const [pulseTaskId, setPulseTaskId] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
@@ -70,19 +75,24 @@ export function KanbanBoardClient({
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newDesc, setNewDesc] = useState("");
+  const [newStatus, setNewStatus] = useState<TaskStatus>("backlog");
   const [newPriority, setNewPriority] = useState<TaskPriority>("medium");
   const [newAssigneeId, setNewAssigneeId] = useState(currentUserId);
   const [newError, setNewError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const dragSnapshotRef = useRef<BoardTask[] | null>(null);
   const [prevInitialTasks, setPrevInitialTasks] = useState(initialTasks);
-  if (initialTasks !== prevInitialTasks) {
+  if (initialTasks !== prevInitialTasks && !activeTask && !isPending) {
     setPrevInitialTasks(initialTasks);
     setTasks(initialTasks);
   }
 
   const canEdit = currentUserRole !== "REVIEWER";
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
   );
 
   const triggerPulse = (taskId: string) => {
@@ -128,6 +138,7 @@ export function KanbanBoardClient({
   const handleDragStart = (event: DragStartEvent) => {
     const id = String(event.active.id);
     const found = tasks.find((t) => t.id === id) ?? null;
+    dragSnapshotRef.current = tasks;
     setActiveTask(found);
     setDragOriginStatus(found?.status ?? null);
   };
@@ -154,10 +165,14 @@ export function KanbanBoardClient({
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
+    const previousTasks = dragSnapshotRef.current;
+    const originStatus = dragOriginStatus;
+    dragSnapshotRef.current = null;
     setActiveTask(null);
+    setDragOriginStatus(null);
 
     if (!over) {
-      setDragOriginStatus(null);
+      if (previousTasks) setTasks(previousTasks);
       return;
     }
 
@@ -167,7 +182,7 @@ export function KanbanBoardClient({
     const activeContainer = findContainer(activeId);
     const overContainer = findContainer(overId);
     if (!activeContainer || !overContainer) {
-      setDragOriginStatus(null);
+      if (previousTasks) setTasks(previousTasks);
       return;
     }
 
@@ -189,25 +204,34 @@ export function KanbanBoardClient({
       .filter((t) => t.status === overContainer)
       .map((t) => t.id);
 
-    if (overContainer === "done" && dragOriginStatus !== "done") {
-      const moved = nextTasks.find((t) => t.id === activeId);
-      triggerPulse(activeId);
-      pushToast({
-        title: `${moved?.code ?? "Task"} completed`,
-        detail: moved?.title,
-        kind: "success",
-      });
-    }
-    setDragOriginStatus(null);
-
     if (orderedIds.length > 0) {
       startTransition(async () => {
-        await moveTask({
+        const res = await moveTask({
           workspaceId,
           taskId: activeId,
           targetStatus: overContainer,
           orderedTaskIds: orderedIds,
         });
+        if (!res.ok) {
+          if (previousTasks) {
+            setTasks(previousTasks);
+          }
+          pushToast({
+            title: "Could not move task",
+            detail: res.error,
+            kind: "info",
+          });
+          return;
+        }
+        if (overContainer === "done" && originStatus !== "done") {
+          const moved = nextTasks.find((t) => t.id === activeId);
+          triggerPulse(activeId);
+          pushToast({
+            title: `${moved?.code ?? "Task"} completed`,
+            detail: moved?.title,
+            kind: "success",
+          });
+        }
         router.refresh();
       });
     }
@@ -221,7 +245,7 @@ export function KanbanBoardClient({
         workspaceId,
         title: newTitle,
         description: newDesc,
-        status: "backlog",
+        status: newStatus,
         priority: newPriority,
         assigneeUserId: newAssigneeId,
       });
@@ -233,6 +257,7 @@ export function KanbanBoardClient({
       setNewTaskOpen(false);
       setNewTitle("");
       setNewDesc("");
+      setNewStatus("backlog");
       router.refresh();
     });
   };
@@ -267,7 +292,7 @@ export function KanbanBoardClient({
                 type="button"
                 onClick={() => setPriorityFilter(p)}
                 className={cn(
-                  "px-2.5 py-1 rounded-[6px] font-mono text-[10px] font-semibold uppercase tracking-wider transition-all cursor-pointer",
+                  "px-2.5 py-1 rounded-[6px] font-mono text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer",
                   priorityFilter === p
                     ? "neo-raised text-ink"
                     : "text-ink-muted hover:text-ink"
@@ -295,7 +320,7 @@ export function KanbanBoardClient({
 
         <div className="flex items-center gap-2.5">
           {!canEdit && (
-            <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
               READ-ONLY DRAG · REVIEWER MODE
             </span>
           )}
@@ -362,7 +387,7 @@ export function KanbanBoardClient({
           <div>
             <label
               htmlFor="nt-title"
-              className="block font-mono text-[10px] font-semibold uppercase tracking-widest text-ink-muted mb-1"
+              className="block font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted mb-1"
             >
               Title
             </label>
@@ -379,7 +404,7 @@ export function KanbanBoardClient({
           <div>
             <label
               htmlFor="nt-desc"
-              className="block font-mono text-[10px] font-semibold uppercase tracking-widest text-ink-muted mb-1"
+              className="block font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted mb-1"
             >
               Description
             </label>
@@ -392,11 +417,30 @@ export function KanbanBoardClient({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label
+                htmlFor="nt-status"
+                className="block font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted mb-1"
+              >
+                Status
+              </label>
+              <NeoSelect
+                id="nt-status"
+                value={newStatus}
+                onChange={(e) => setNewStatus(e.target.value as TaskStatus)}
+              >
+                <option value="backlog">Backlog</option>
+                <option value="in_progress">In Progress</option>
+                <option value="review">In Review</option>
+                <option value="done">Done</option>
+              </NeoSelect>
+            </div>
+
             <div>
               <label
                 htmlFor="nt-priority"
-                className="block font-mono text-[10px] font-semibold uppercase tracking-widest text-ink-muted mb-1"
+                className="block font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted mb-1"
               >
                 Priority
               </label>
@@ -416,7 +460,7 @@ export function KanbanBoardClient({
             <div>
               <label
                 htmlFor="nt-assignee"
-                className="block font-mono text-[10px] font-semibold uppercase tracking-widest text-ink-muted mb-1"
+                className="block font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted mb-1"
               >
                 Assignee
               </label>

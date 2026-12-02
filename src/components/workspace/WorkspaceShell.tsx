@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -70,14 +70,45 @@ export function WorkspaceShell({
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggleTheme, mounted } = useAppPreferences();
-  const { activeMembers } = useWorkspaceSync(workspace.id);
+  const { activeMembers, lastSyncedAt } = useWorkspaceSync(workspace.id);
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [teamModalOpen, setTeamModalOpen] = useState(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const base = `/w/${workspace.id}`;
+  const showQuickCapture =
+    !pathname.startsWith(`${base}/team`) &&
+    !pathname.startsWith(`${base}/settings`);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 5000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCaptureOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const syncLabel = (() => {
+    if (!lastSyncedAt) return "Syncing…";
+    const diffSec = Math.max(0, Math.floor((nowMs - lastSyncedAt) / 1000));
+    if (diffSec < 6) return "Synced";
+    if (diffSec < 60) return `Updated ${diffSec}s ago`;
+    const mins = Math.floor(diffSec / 60);
+    return `Updated ${mins}m ago`;
+  })();
   const navItems = [
     { href: base, label: "01 Dashboard", icon: LayoutDashboard, exact: true },
     { href: `${base}/board`, label: "02 Task Board", icon: KanbanSquare, exact: false },
@@ -112,7 +143,7 @@ export function WorkspaceShell({
               <span className="font-sans font-bold text-base tracking-tight text-ink block leading-none">
                 NEURAL
               </span>
-              <span className="font-mono text-[9px] text-ink-muted uppercase tracking-widest mt-0.5 block">
+              <span className="font-mono text-[11px] text-ink-muted uppercase tracking-widest mt-0.5 block">
                 Research Lab
               </span>
             </div>
@@ -122,7 +153,7 @@ export function WorkspaceShell({
             type="button"
             onClick={() => setMobileOpen(false)}
             aria-label="Close navigation"
-            className="lg:hidden p-1 text-ink-muted hover:text-ink"
+            className="lg:hidden p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[8px] text-ink-muted hover:text-ink hover:bg-inset/70"
           >
             <X className="w-4 h-4" strokeWidth={2} />
           </button>
@@ -130,7 +161,7 @@ export function WorkspaceShell({
 
         {/* Navigation */}
         <nav className="px-3 py-2 space-y-1" aria-label="Workspace navigation">
-          <div className="px-2.5 pb-1.5 font-mono text-[9px] font-semibold uppercase tracking-widest text-ink-muted">
+          <div className="px-2.5 pb-1.5 font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
             Workspace Panels
           </div>
 
@@ -169,7 +200,7 @@ export function WorkspaceShell({
             className="neo-raised w-full p-3 text-left cursor-pointer hover:bg-surface transition-colors"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[9px] uppercase tracking-widest text-ink-muted">
+              <span className="font-mono text-[11px] uppercase tracking-widest text-ink-muted">
                 Active Project
               </span>
               <ChevronsUpDown
@@ -203,7 +234,7 @@ export function WorkspaceShell({
                   )}
                 >
                   <div className="truncate">{ws.name}</div>
-                  <div className="font-mono text-[9px] text-ink-muted">
+                  <div className="font-mono text-[11px] text-ink-muted">
                     {ws.role}
                   </div>
                 </Link>
@@ -212,7 +243,7 @@ export function WorkspaceShell({
                 <Link
                   href="/projects"
                   onClick={() => setSwitcherOpen(false)}
-                  className="block px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-ink-muted hover:text-ink"
+                  className="block px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-ink-muted hover:text-ink"
                 >
                   All Workspaces →
                 </Link>
@@ -228,22 +259,24 @@ export function WorkspaceShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             <Link
               href={`${base}/settings`}
               onClick={() => setMobileOpen(false)}
               title="Settings"
-              className="p-1 text-ink-muted hover:text-ink"
+              aria-label="Settings"
+              className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[8px] text-ink-muted hover:text-ink hover:bg-inset/70 transition-colors"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={2} />
+              <SlidersHorizontal className="w-4 h-4" strokeWidth={2} />
             </Link>
             <button
               type="button"
               onClick={handleSignOut}
               title="Sign out"
-              className="p-1 text-ink-muted hover:text-ink cursor-pointer"
+              aria-label="Sign out"
+              className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[8px] text-ink-muted hover:text-ink hover:bg-inset/70 transition-colors cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5" strokeWidth={2} />
+              <LogOut className="w-4 h-4" strokeWidth={2} />
             </button>
           </div>
         </div>
@@ -276,7 +309,7 @@ export function WorkspaceShell({
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
-              className="lg:hidden p-1.5 border border-hairline rounded-[8px] bg-surface text-ink"
+              className="lg:hidden p-2 min-w-[36px] min-h-[36px] flex items-center justify-center border border-hairline rounded-[8px] bg-surface text-ink"
             >
               <Menu className="w-4 h-4" strokeWidth={2} />
             </button>
@@ -287,6 +320,13 @@ export function WorkspaceShell({
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
+            <span
+              className="hidden md:inline-flex items-center gap-1.5 font-mono text-[11px] text-ink-muted"
+              aria-live="polite"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-ink/60" />
+              {syncLabel}
+            </span>
             {/* Circular NeoAvatar Presence Stack */}
             {activeMembers.length > 0 && (
               <div
@@ -335,15 +375,18 @@ export function WorkspaceShell({
               }
             />
 
-            {/* Primary + NEW NODE CTA */}
-            <NeoButton
-              variant="primary"
-              size="sm"
-              onClick={() => setCaptureOpen(true)}
-            >
-              <Plus className="w-3.5 h-3.5" strokeWidth={2} />
-              <span>New Node</span>
-            </NeoButton>
+            {/* Primary + QUICK CAPTURE CTA */}
+            {showQuickCapture && (
+              <NeoButton
+                variant="primary"
+                size="sm"
+                onClick={() => setCaptureOpen(true)}
+                title="Quick Capture (⌘K)"
+              >
+                <Plus className="w-3.5 h-3.5" strokeWidth={2} />
+                <span>Quick Capture</span>
+              </NeoButton>
+            )}
           </div>
         </header>
 

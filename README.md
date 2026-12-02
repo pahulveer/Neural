@@ -21,7 +21,7 @@
 | ![Dashboard](docs/preview-dashboard.png) | ![Kanban Board](docs/preview-board.png) | ![Neural Graph](docs/preview-graph.png) |
 -->
 
-_Screenshots coming soon — add captures of the Workspace Dashboard (`/w/[workspaceId]`), Kanban Board (`/board`), and Neural Graph (`/graph`) above._
+_Screenshots coming soon — add captures of the Workspace Dashboard (`/w/[workspaceId]`), Kanban Board (`/w/[workspaceId]/board`), and Neural Graph (`/w/[workspaceId]/graph`) above._
 
 ---
 

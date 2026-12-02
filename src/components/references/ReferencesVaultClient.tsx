@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   ChevronUp,
@@ -46,6 +47,7 @@ interface ReferencesVaultClientProps {
   workspaceId: string;
   initialReferences: ReferenceItem[];
   canEdit: boolean;
+  highlightedRefId?: string | null;
 }
 
 interface FormState {
@@ -74,8 +76,18 @@ export function ReferencesVaultClient({
   workspaceId,
   initialReferences,
   canEdit,
+  highlightedRefId = null,
 }: ReferencesVaultClientProps) {
+  const router = useRouter();
   const { pushToast } = useToast();
+
+  useEffect(() => {
+    if (!highlightedRefId) return;
+    const el = document.getElementById(`ref-${highlightedRefId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [highlightedRefId]);
 
   const [query, setQuery] = useState("");
   const [expandedAbstracts, setExpandedAbstracts] = useState<Set<string>>(
@@ -90,6 +102,8 @@ export function ReferencesVaultClient({
   const [lookupMessage, setLookupMessage] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ReferenceItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const filteredRefs = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -248,18 +262,25 @@ export function ReferencesVaultClient({
       detail: form.title,
       kind: "success",
     });
+    router.refresh();
   };
 
-  const handleDelete = async (ref: ReferenceItem) => {
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
     const res = await deleteReference({
       workspaceId,
-      referenceId: ref.id,
+      referenceId: deleteTarget.id,
     });
+    setDeleting(false);
     if (!res.ok) {
       pushToast({ title: "Delete failed", detail: res.error, kind: "info" });
       return;
     }
-    pushToast({ title: "Reference removed", detail: ref.title, kind: "success" });
+    const removedTitle = deleteTarget.title;
+    setDeleteTarget(null);
+    pushToast({ title: "Reference removed", detail: removedTitle, kind: "success" });
+    router.refresh();
   };
 
   return (
@@ -326,7 +347,16 @@ export function ReferencesVaultClient({
             const ieee = formatIeeeCitation(ref);
 
             return (
-              <NeoCard key={ref.id} elevation="low" className="transition-shadow">
+              <div
+                key={ref.id}
+                id={`ref-${ref.id}`}
+                className={
+                  highlightedRefId === ref.id
+                    ? "rounded-[12px] ring-2 ring-ink"
+                    : undefined
+                }
+              >
+                <NeoCard elevation="low" className="transition-shadow">
                 <div className="space-y-3">
                   {/* Title & Year Row */}
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -334,7 +364,7 @@ export function ReferencesVaultClient({
                       <div className="flex flex-wrap items-center gap-2 mb-1">
                         <NeoBadge variant="ink">{ref.year}</NeoBadge>
                         {ref.doi && (
-                          <span className="font-mono text-[10px] text-ink-muted">
+                          <span className="font-mono text-[11px] text-ink-muted">
                             DOI: {ref.doi}
                           </span>
                         )}
@@ -353,10 +383,11 @@ export function ReferencesVaultClient({
                           href={ref.sourceUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="neo-raised rounded-[8px] p-1.5 text-ink hover:bg-inset transition-colors"
+                          className="neo-raised rounded-[8px] p-2 min-w-[36px] min-h-[36px] flex items-center justify-center text-ink hover:bg-inset transition-colors"
                           title="Open source URL"
+                          aria-label="Open source URL"
                         >
-                          <ExternalLink className="w-3.5 h-3.5" strokeWidth={2} />
+                          <ExternalLink className="w-4 h-4" strokeWidth={2} />
                         </a>
                       )}
                       {canEdit && (
@@ -364,18 +395,20 @@ export function ReferencesVaultClient({
                           <button
                             type="button"
                             onClick={() => openEditModal(ref)}
-                            className="neo-raised rounded-[8px] p-1.5 text-ink hover:bg-inset transition-colors cursor-pointer"
+                            className="neo-raised rounded-[8px] p-2 min-w-[36px] min-h-[36px] flex items-center justify-center text-ink hover:bg-inset transition-colors cursor-pointer"
                             title="Edit reference"
+                            aria-label="Edit reference"
                           >
-                            <Pencil className="w-3.5 h-3.5" strokeWidth={2} />
+                            <Pencil className="w-4 h-4" strokeWidth={2} />
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDelete(ref)}
-                            className="neo-raised rounded-[8px] p-1.5 text-ink-muted hover:text-ink hover:bg-inset transition-colors cursor-pointer"
+                            onClick={() => setDeleteTarget(ref)}
+                            className="neo-raised rounded-[8px] p-2 min-w-[36px] min-h-[36px] flex items-center justify-center text-ink-muted hover:text-[#B42318] hover:bg-inset transition-colors cursor-pointer"
                             title="Delete reference"
+                            aria-label="Delete reference"
                           >
-                            <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
+                            <Trash2 className="w-4 h-4" strokeWidth={2} />
                           </button>
                         </>
                       )}
@@ -449,7 +482,8 @@ export function ReferencesVaultClient({
                     </NeoButton>
                   </div>
                 </div>
-              </NeoCard>
+                </NeoCard>
+              </div>
             );
           })}
         </div>
@@ -466,7 +500,7 @@ export function ReferencesVaultClient({
         <div className="space-y-4">
           {/* DOI / arXiv Auto-Fetcher */}
           <div className="neo-inset p-3 space-y-2">
-            <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+            <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
               Auto-Fill via DOI, arXiv ID, or URL
             </label>
             <div className="flex items-center gap-2">
@@ -496,7 +530,7 @@ export function ReferencesVaultClient({
 
           <form onSubmit={handleSubmit} className="space-y-3">
             <div>
-              <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
+              <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
                 Title *
               </label>
               <NeoInput
@@ -508,7 +542,7 @@ export function ReferencesVaultClient({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2">
-                <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
+                <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
                   Authors *
                 </label>
                 <NeoInput
@@ -521,7 +555,7 @@ export function ReferencesVaultClient({
                 />
               </div>
               <div>
-                <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
+                <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
                   Year *
                 </label>
                 <NeoInput
@@ -539,7 +573,7 @@ export function ReferencesVaultClient({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
+                <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
                   DOI
                 </label>
                 <NeoInput
@@ -549,7 +583,7 @@ export function ReferencesVaultClient({
                 />
               </div>
               <div>
-                <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
+                <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
                   Source URL
                 </label>
                 <NeoInput
@@ -563,7 +597,7 @@ export function ReferencesVaultClient({
             </div>
 
             <div>
-              <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
+              <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
                 Tags (comma-separated)
               </label>
               <NeoInput
@@ -576,7 +610,7 @@ export function ReferencesVaultClient({
             </div>
 
             <div>
-              <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
+              <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
                 Abstract
               </label>
               <NeoTextarea
@@ -589,7 +623,7 @@ export function ReferencesVaultClient({
             </div>
 
             <div>
-              <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
+              <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
                 BibTeX (auto-generated if left blank)
               </label>
               <NeoTextarea
@@ -615,6 +649,44 @@ export function ReferencesVaultClient({
               </NeoButton>
             </div>
           </form>
+        </div>
+      </NeoModal>
+
+      <NeoModal
+        open={Boolean(deleteTarget)}
+        onClose={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+        title="Delete Reference"
+        subtitle={deleteTarget?.title}
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-ink-muted leading-relaxed">
+            This will permanently remove{" "}
+            <span className="font-semibold text-ink">{deleteTarget?.title}</span>{" "}
+            from the Reference Vault. This action cannot be undone.
+          </p>
+          <div className="flex justify-end gap-2 pt-2 border-t border-hairline">
+            <NeoButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={deleting}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancel
+            </NeoButton>
+            <NeoButton
+              type="button"
+              variant="destructive"
+              size="sm"
+              loading={deleting}
+              disabled={deleting}
+              onClick={handleConfirmDelete}
+            >
+              Delete Reference
+            </NeoButton>
+          </div>
         </div>
       </NeoModal>
     </div>

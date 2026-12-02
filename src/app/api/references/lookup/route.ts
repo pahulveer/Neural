@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { generateBibtex } from "@/lib/citations";
-import { getCurrentUser, requireWorkspaceMember } from "@/lib/workspace-auth";
+import {
+  getCurrentUser,
+  mapWorkspaceAuthError,
+  requireWorkspaceMember,
+} from "@/lib/workspace-auth";
 
 const lookupBodySchema = z.object({
   query: z.string().trim().min(2),
@@ -65,7 +69,10 @@ export async function POST(req: NextRequest) {
     } else {
       const user = await getCurrentUser();
       if (!user) {
-        return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
+        return NextResponse.json(
+          { error: "Please sign in to continue." },
+          { status: 401 }
+        );
       }
     }
 
@@ -242,8 +249,16 @@ export async function POST(req: NextRequest) {
       { status: 422 }
     );
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Unauthorized";
-    const status = msg === "UNAUTHENTICATED" ? 401 : 403;
-    return NextResponse.json({ error: msg }, { status });
+    const code = err instanceof Error ? err.message : "";
+    const status =
+      code === "UNAUTHENTICATED"
+        ? 401
+        : code === "WORKSPACE_NOT_FOUND"
+          ? 404
+          : 403;
+    return NextResponse.json(
+      { error: mapWorkspaceAuthError(err, "Unauthorized.") },
+      { status }
+    );
   }
 }

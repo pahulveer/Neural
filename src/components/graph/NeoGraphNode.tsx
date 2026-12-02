@@ -52,18 +52,18 @@ export function NeoGraphNode({
       <Handle
         type="target"
         position={Position.Left}
-        className="!w-2.5 !h-2.5 !bg-surface !border-[1.5px] !border-ink"
+        className="!w-[14px] !h-[14px] !bg-surface !border-[1.5px] !border-ink transition-shadow hover:!ring-4 hover:!ring-ink/20"
       />
       <Handle
         type="source"
         position={Position.Right}
-        className="!w-2.5 !h-2.5 !bg-ink !border-[1.5px] !border-ink"
+        className="!w-[14px] !h-[14px] !bg-ink !border-[1.5px] !border-ink transition-shadow hover:!ring-4 hover:!ring-ink/20"
       />
 
       <div className="flex items-center justify-between gap-2 mb-2">
         <NeoBadge
           variant={selected ? "ink" : "inset"}
-          className="px-2 py-0.5 text-[9px]"
+          className="px-2 py-0.5 text-[11px]"
         >
           {meta.badge}
         </NeoBadge>
@@ -79,7 +79,7 @@ export function NeoGraphNode({
       {data.linkedLabel && (
         <div className="mt-2 pt-2 border-t border-hairline flex items-center gap-1.5 min-w-0">
           <Link2 className="w-3 h-3 text-ink-muted shrink-0" strokeWidth={2} />
-          <span className="font-mono text-[10px] text-ink-muted truncate">
+          <span className="font-mono text-[11px] text-ink-muted truncate">
             {data.linkedLabel}
           </span>
         </div>

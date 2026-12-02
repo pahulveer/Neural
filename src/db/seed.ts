@@ -46,6 +46,16 @@ async function ensureDemoUser(params: {
 }
 
 async function seed() {
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.ALLOW_PROD_SEED !== "true"
+  ) {
+    console.error(
+      "Refusing to run seed in production without ALLOW_PROD_SEED=true."
+    );
+    process.exit(1);
+  }
+
   console.log("Seeding NEURAL database...");
 
   const satoId = await ensureDemoUser({

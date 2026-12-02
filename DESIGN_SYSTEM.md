@@ -50,7 +50,8 @@ Border radius scale: `4px` (micro), `8px` (buttons/monogram/inputs), `12px` (car
 
 | Role | Font Family | CSS Variable | Usage |
 | :--- | :--- | :--- | :--- |
-| Headings, Display & UI | `Barlow` | `--font-sans` | Display metrics (`04 / 07`), uppercase section headers, card titles, UI labels, body copy |
-| Technical & Metadata | `JetBrains Mono` | `--font-mono` | Task IDs (`NR-104`), breadcrumbs (`LAB > SPARSE CIRCUITS`), status badges |
+| Body & UI | `Balsamiq Sans` | `--font-sans` (`--font-balsamiq-sans`) | Body copy, UI labels, form controls, card content |
+| Headings & Display | `Architects Daughter` | `--font-display` (`--font-architects-daughter`) | Display metrics (`04 / 07`), page titles, section & card headings |
+| Technical & Metadata | `JetBrains Mono` | `--font-mono` (`--font-jetbrains-mono`) | Task IDs (`NR-104`), breadcrumbs (`LAB > SPARSE CIRCUITS`), status badges |
 
 - **Icons:** `lucide-react` strictly `strokeWidth={2}` at `16px` (Regular), `20px` (Medium), or `24px` (Large).

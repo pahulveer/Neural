@@ -81,3 +81,22 @@ export async function requireWorkspaceMember(
 
   return { user, member, workspace };
 }
+
+export function mapWorkspaceAuthError(
+  err: unknown,
+  fallback = "Permission denied."
+): string {
+  const code = err instanceof Error ? err.message : "";
+  switch (code) {
+    case "UNAUTHENTICATED":
+      return "Please sign in to continue.";
+    case "WORKSPACE_NOT_FOUND":
+      return "Workspace not found.";
+    case "FORBIDDEN_NOT_MEMBER":
+      return "You are not a member of this workspace.";
+    case "FORBIDDEN_ROLE":
+      return "You do not have permission to perform this action.";
+    default:
+      return fallback;
+  }
+}

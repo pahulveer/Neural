@@ -22,11 +22,13 @@ function parseTags(raw: string): string[] {
 
 async function ReferencesPageInner({
   params,
+  searchParams,
 }: {
   params: Promise<{ workspaceId: string }>;
+  searchParams: Promise<{ ref?: string }>;
 }) {
   await connection();
-  const { workspaceId } = await params;
+  const [{ workspaceId }, sp] = await Promise.all([params, searchParams]);
   const { member } = await requireWorkspaceMember(workspaceId);
 
   const rows = await db
@@ -53,6 +55,7 @@ async function ReferencesPageInner({
       workspaceId={workspaceId}
       initialReferences={initialReferences}
       canEdit={member.role !== "REVIEWER"}
+      highlightedRefId={sp.ref ?? null}
     />
   );
 }
@@ -69,12 +72,14 @@ function ReferencesFallback() {
 
 export default function WorkspaceReferencesPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ workspaceId: string }>;
+  searchParams: Promise<{ ref?: string }>;
 }) {
   return (
     <Suspense fallback={<ReferencesFallback />}>
-      <ReferencesPageInner params={params} />
+      <ReferencesPageInner params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

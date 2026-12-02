@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   createCommentAction,
   createGraphNodeAction,
@@ -29,6 +30,7 @@ export function QuickCaptureModal({
   workspaceCode,
   memberRole,
 }: QuickCaptureModalProps) {
+  const router = useRouter();
   const { pushToast } = useToast();
   const canEdit = memberRole !== "REVIEWER";
   const [tab, setTab] = useState<CaptureTab>(canEdit ? "node" : "comment");
@@ -45,7 +47,7 @@ export function QuickCaptureModal({
   const [taskTitle, setTaskTitle] = useState("");
   const [taskStatus, setTaskStatus] = useState<
     "backlog" | "in_progress" | "review" | "done"
-  >("in_progress");
+  >("backlog");
   const [taskPriority, setTaskPriority] = useState<"low" | "medium" | "high">(
     "medium"
   );
@@ -78,6 +80,7 @@ export function QuickCaptureModal({
           return;
         }
         pushToast({ title: "Graph node added", detail: nodeLabel, kind: "success" });
+        router.refresh();
         resetAndClose();
       } else if (tab === "task") {
         const res = await createTaskAction({
@@ -92,6 +95,7 @@ export function QuickCaptureModal({
           return;
         }
         pushToast({ title: "Task created", detail: taskTitle, kind: "success" });
+        router.refresh();
         resetAndClose();
       } else {
         const res = await createCommentAction({
@@ -104,13 +108,14 @@ export function QuickCaptureModal({
           return;
         }
         pushToast({ title: "Comment posted", kind: "success" });
+        router.refresh();
         resetAndClose();
       }
     });
   };
 
   const labelClass =
-    "block font-mono text-[10px] font-semibold uppercase tracking-widest text-ink-muted mb-1.5";
+    "block font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted mb-1.5";
 
   return (
     <NeoModal
@@ -137,7 +142,7 @@ export function QuickCaptureModal({
                 setError(null);
               }}
               className={cn(
-                "py-1.5 rounded-[6px] font-mono text-[10px] font-semibold uppercase tracking-wider transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed",
+                "py-1.5 rounded-[6px] font-mono text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed",
                 tab === item.id
                   ? "neo-raised text-ink"
                   : "text-ink-muted hover:text-ink"

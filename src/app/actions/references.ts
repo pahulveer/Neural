@@ -13,7 +13,7 @@ export type ReferenceActionResult =
   | { ok: false; error: string };
 
 function nowStamp(): string {
-  return new Date().toISOString().slice(0, 19).replace("T", " ");
+  return new Date().toISOString();
 }
 
 const referenceSchema = z.object({

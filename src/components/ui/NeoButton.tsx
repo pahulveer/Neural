@@ -4,7 +4,7 @@ import React from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type NeoButtonVariant = "primary" | "secondary" | "ghost";
+export type NeoButtonVariant = "primary" | "secondary" | "ghost" | "destructive";
 export type NeoButtonSize = "sm" | "md" | "lg";
 
 interface NeoButtonProps
@@ -21,6 +21,8 @@ const variantClasses: Record<NeoButtonVariant, string> = {
     "bg-surface text-ink border-[1.5px] border-hairline rounded-[8px] hover:border-ink active:bg-pressed active:translate-y-[1px]",
   ghost:
     "bg-transparent text-ink-muted border-[1.5px] border-transparent rounded-[8px] hover:text-ink hover:bg-inset/70",
+  destructive:
+    "bg-surface text-[#B42318] border-[1.5px] border-[#B42318] rounded-[8px] shadow-[inset_0_1px_0_var(--highlight),0_2px_0_#B42318,0_3px_6px_var(--shadow-soft)] hover:bg-[#B42318]/5 active:bg-[#B42318]/10 active:translate-y-[1px] active:shadow-[inset_0_2px_5px_var(--pressed-shadow)]",
 };
 
 const sizeClasses: Record<NeoButtonSize, string> = {

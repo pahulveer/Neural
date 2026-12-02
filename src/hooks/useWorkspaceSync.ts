@@ -15,6 +15,7 @@ export function useWorkspaceSync(workspaceId: string) {
   const [activeMembers, setActiveMembers] = useState<ActiveMemberPresence[]>(
     []
   );
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const lastTimestampRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -34,6 +35,7 @@ export function useWorkspaceSync(workspaceId: string) {
 
         if (cancelled) return;
         setActiveMembers(data.activeMembers ?? []);
+        setLastSyncedAt(Date.now());
 
         if (lastTimestampRef.current === null) {
           lastTimestampRef.current = data.latestUpdateTimestamp;
@@ -65,5 +67,5 @@ export function useWorkspaceSync(workspaceId: string) {
     };
   }, [workspaceId, router]);
 
-  return { activeMembers };
+  return { activeMembers, lastSyncedAt };
 }

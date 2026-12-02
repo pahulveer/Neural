@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Check, RotateCcw } from "lucide-react";
-import { reviewTaskAction } from "@/app/actions/quick-capture";
+import { reviewTask } from "@/app/actions/tasks";
 import { useToast } from "@/components/ui/NeoToast";
 
 interface TaskReviewActionsProps {
@@ -14,6 +15,7 @@ export function TaskReviewActions({
   workspaceId,
   taskId,
 }: TaskReviewActionsProps) {
+  const router = useRouter();
   const { pushToast } = useToast();
   const [isPending, startTransition] = useTransition();
 
@@ -24,14 +26,25 @@ export function TaskReviewActions({
     e.preventDefault();
     e.stopPropagation();
     startTransition(async () => {
-      const res = await reviewTaskAction({ workspaceId, taskId, decision });
-      if (res.ok) {
+      const res = await reviewTask({ workspaceId, taskId, decision });
+      if (!res.ok) {
         pushToast({
-          title:
-            decision === "approve" ? "Task approved" : "Changes requested",
-          kind: "success",
+          title: "Review update failed",
+          detail: res.error,
+          kind: "info",
         });
+        return;
       }
+      pushToast({
+        title:
+          decision === "approve" ? "Task approved" : "Changes requested",
+        detail:
+          decision === "approve"
+            ? "Moved to Done"
+            : "Returned to In Progress",
+        kind: decision === "approve" ? "success" : "info",
+      });
+      router.refresh();
     });
   };
 
@@ -42,9 +55,10 @@ export function TaskReviewActions({
         disabled={isPending}
         onClick={(e) => handleDecision(e, "approve")}
         title="Approve & mark Done"
-        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-ink bg-ink text-surface font-mono text-[9px] font-semibold uppercase tracking-wider hover:opacity-90 disabled:opacity-50 cursor-pointer"
+        aria-label="Approve and mark Done"
+        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-ink bg-ink text-surface font-mono text-[11px] font-semibold uppercase tracking-wider hover:opacity-90 disabled:opacity-50 cursor-pointer"
       >
-        <Check className="w-2.5 h-2.5" strokeWidth={2.5} />
+        <Check className="w-3 h-3" strokeWidth={2.5} />
         <span>Approve</span>
       </button>
 
@@ -53,9 +67,10 @@ export function TaskReviewActions({
         disabled={isPending}
         onClick={(e) => handleDecision(e, "request_changes")}
         title="Request changes (return to In Progress)"
-        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-ink bg-surface text-ink hover:bg-pressed font-mono text-[9px] font-semibold uppercase tracking-wider disabled:opacity-50 cursor-pointer"
+        aria-label="Request changes and return to In Progress"
+        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-ink bg-surface text-ink hover:bg-pressed font-mono text-[11px] font-semibold uppercase tracking-wider disabled:opacity-50 cursor-pointer"
       >
-        <RotateCcw className="w-2.5 h-2.5" strokeWidth={2} />
+        <RotateCcw className="w-3 h-3" strokeWidth={2} />
         <span className="hidden sm:inline">Changes</span>
       </button>
     </div>

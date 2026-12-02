@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { signUp } from "@/lib/auth-client";
+import { sanitizeRedirect } from "@/lib/utils";
 import { NeoCard } from "@/components/ui/NeoCard";
 import { NeoInput } from "@/components/ui/NeoInput";
 import { NeoButton } from "@/components/ui/NeoButton";
@@ -12,7 +13,7 @@ import { NeoButton } from "@/components/ui/NeoButton";
 function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get("redirect") ?? "/projects";
+  const redirectTo = sanitizeRedirect(searchParams.get("redirect"));
 
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");

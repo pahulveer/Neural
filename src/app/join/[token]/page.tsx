@@ -13,8 +13,12 @@ import { requireUser } from "@/lib/workspace-auth";
 import { NeoCard } from "@/components/ui/NeoCard";
 import { JoinInviteClient } from "@/components/projects/JoinInviteClient";
 
-function isInviteExpired(expiresAt: string): boolean {
-  return new Date(expiresAt).getTime() < Date.now();
+async function getNowMs(): Promise<number> {
+  return Date.now();
+}
+
+function isInviteExpired(expiresAt: string, nowMs: number): boolean {
+  return Date.parse(expiresAt) < nowMs;
 }
 
 async function JoinInviteContent({
@@ -24,11 +28,15 @@ async function JoinInviteContent({
 }) {
   await connection();
   const { token } = await params;
-  const currentUser = await requireUser(`/join/${token}`);
+  const [nowMs, currentUser] = await Promise.all([
+    getNowMs(),
+    requireUser(`/join/${token}`),
+  ]);
 
   const [inviteRow] = await db
     .select({
       inviteId: workspaceInvites.id,
+      invitedUserId: workspaceInvites.invitedUserId,
       status: workspaceInvites.status,
       expiresAt: workspaceInvites.expiresAt,
       defaultRole: workspaceInvites.defaultRole,
@@ -48,7 +56,9 @@ async function JoinInviteContent({
   if (
     !inviteRow ||
     inviteRow.status !== "pending" ||
-    isInviteExpired(inviteRow.expiresAt)
+    isInviteExpired(inviteRow.expiresAt, nowMs) ||
+    (inviteRow.invitedUserId !== null &&
+      inviteRow.invitedUserId !== currentUser.id)
   ) {
     return (
       <div className="min-h-screen bg-canvas flex items-center justify-center p-4">

@@ -1,19 +1,19 @@
 # NEURAL — Application Architecture
 
 ## 1. Overview
-**Neural** is a local-first academic and personal research collaboration web application built with Next.js (App Router), TypeScript, Tailwind CSS, Framer Motion, and SQLite (via Drizzle ORM, ready for Turso/libSQL).
+**NEURAL** is a Neo-Skeuomorphic research collaboration web application built with Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Better Auth, and SQLite/Turso via Drizzle ORM.
 
 ---
 
 ## 2. Tech Stack
 - **Framework:** Next.js 16 (App Router, React 19, TypeScript strict mode)
-- **Styling:** Tailwind CSS v4 with CSS custom properties for Light/Dark themes and Soft Manga-Brutalist utilities
-- **Animations:** Framer Motion + CSS `@keyframes` for speedlines and impact frames
+- **Styling:** Tailwind CSS v4 with CSS custom properties for Light/Dark themes and Neo-Skeuo surface utilities (`.neo-base`, `.neo-raised`, `.neo-inset`, `.neo-pressed`)
+- **Authentication & RBAC:** Better Auth (session cookies + username plugin) with `requireWorkspaceMember()` enforcing `LEAD`, `DEVELOPER`, `RESEARCHER`, and `REVIEWER` roles
 - **Interactive Modules:**
   - `@dnd-kit/core` & `@dnd-kit/sortable` — Kanban Task Board
   - `@xyflow/react` — Neural Graph View
   - `lucide-react` — 2px stroke iconography
-- **Database & ORM:** SQLite via Drizzle ORM (`@libsql/client`, Turso-compatible) + deterministic seed script
+- **Database & ORM:** SQLite / Turso via Drizzle ORM (`@libsql/client`) + seed script
 - **Markdown & Math:** `react-markdown`, `remark-math`, `rehype-katex`
 
 ---
@@ -23,57 +23,56 @@
 ```text
 src/
 ├── app/
-│   ├── layout.tsx              # Root layout: Google Fonts, AppProvider, AppShell
-│   ├── globals.css             # Theme tokens, halftone utilities, speedline keyframes
-│   ├── page.tsx                # (/) Workspace Dashboard
-│   ├── board/page.tsx          # (/board) Kanban Task Board
-│   ├── graph/page.tsx          # (/graph) Neural Graph View
-│   ├── references/page.tsx     # (/references) Smart Reference Vault
-│   ├── notes/page.tsx          # (/notes) Lab Notes (Markdown + KaTeX)
-│   ├── settings/page.tsx       # (/settings) Export & Settings
-│   └── api/                    # Route Handlers (Phase 2–4)
+│   ├── layout.tsx                                # Root layout: Google Fonts (Balsamiq Sans, Architects Daughter, JetBrains Mono), AppProvider, AppShell
+│   ├── globals.css                               # Neo-Skeuo theme tokens and surface primitives
+│   ├── login/page.tsx & signup/page.tsx          # Authentication pages
+│   ├── projects/page.tsx                         # (/projects) Workspace Hub & direct invites
+│   ├── join/[token]/page.tsx                     # (/join/[token]) Invite link acceptance
+│   ├── w/[workspaceId]/
+│   │   ├── layout.tsx                            # WorkspaceShell, RBAC guard, live presence sync
+│   │   ├── page.tsx                              # (/w/[workspaceId]) Workspace Dashboard
+│   │   ├── board/page.tsx                        # (/w/[workspaceId]/board) Kanban Task Board
+│   │   ├── graph/page.tsx                        # (/w/[workspaceId]/graph) Neural Graph View
+│   │   ├── references/page.tsx                   # (/w/[workspaceId]/references) Smart Reference Vault
+│   │   ├── notes/page.tsx                        # (/w/[workspaceId]/notes) Lab Notes (Markdown + KaTeX)
+│   │   ├── team/page.tsx                         # (/w/[workspaceId]/team) Members & Invites
+│   │   ├── settings/page.tsx                     # (/w/[workspaceId]/settings) Workspace Settings & Preferences
+│   │   └── export/print/page.tsx                 # (/w/[workspaceId]/export/print) Printable Report
+│   ├── actions/                                  # Server Actions (workspace, tasks, graph, references, notes, quick-capture)
+│   └── api/                                      # Route Handlers (/api/auth, /api/references/lookup, /api/users/search, /api/workspaces/[workspaceId]/sync & export)
 ├── components/
-│   ├── providers/
-│   │   └── AppProvider.tsx     # Theme (light/dark), Calm Mode, Role state + localStorage
-│   ├── layout/
-│   │   ├── AppShell.tsx        # Responsive sidebar + top bar + main panel gutter
-│   │   ├── Sidebar.tsx         # Halftone-header nav rail with active ink indicators
-│   │   └── TopBar.tsx          # Workspace badge, Role switcher, Calm Mode & Theme toggles
-│   └── ui/
-│       ├── MangaPanel.tsx      # Core 2px-bordered card with optional halftone header & spring reveal
-│       ├── BrutalButton.tsx    # Tactile press button with speedline burst & variants
-│       ├── SpeechBubble.tsx    # Directional-tail manga comment bubble with overshoot pop
-│       ├── SfxStamp.tsx        # Angled manga SFX stamp (CLEAR!, LOCKED!, etc.)
-│       └── Badge.tsx           # Monospace brutalist status/priority tag
-├── db/                         # (Phase 2) Drizzle schema, client, and seed script
-└── lib/                        # Shared utilities (cn, citations, formatting)
+│   ├── providers/AppProvider.tsx                 # Theme (light/dark), Calm Mode, reduced-motion preferences
+│   ├── layout/                                   # AppShell, QuickCaptureModal
+│   ├── workspace/                                # WorkspaceShell, DashboardClient, TeamCollaborationClient, PrintReportClient
+│   ├── board/                                    # KanbanBoardClient, KanbanColumn, KanbanCard, TaskDetailDrawer
+│   ├── graph/                                    # NeuralGraphClient, NeoGraphNode, NeoGraphEdge
+│   ├── references/                               # ReferencesVaultClient
+│   ├── notes/                                    # LabNotesClient
+│   ├── projects/                                 # ProjectsHubClient, JoinInviteClient
+│   └── ui/                                       # NeoButton, NeoCard, NeoModal, NeoInput, NeoBadge, NeoAvatar, NeoToast
+├── db/                                           # Drizzle schema, client, and seed script
+├── hooks/                                        # useWorkspaceSync polling & presence hook
+└── lib/                                          # Shared utilities (utils, citations, auth, auth-client, workspace-auth)
 ```
 
 ---
 
 ## 4. State & Preferences Architecture
-- **Theme (`light` | `dark`):** Persisted in `localStorage` (`neural-theme`), applied to `document.documentElement.dataset.theme` and `.dark` class for Tailwind compatibility.
-- **Calm Mode (`boolean`):** Persisted in `localStorage` (`neural-calm-mode`), also respects `window.matchMedia('(prefers-reduced-motion: reduce)')`. Exposed via `useAppPreferences()` hook so every motion primitive (`MangaPanel`, `BrutalButton`, `SpeechBubble`, `SfxStamp`) disables SFX/speedlines automatically when active.
-- **Active Role (`Lead` | `Researcher` | `Reviewer`):** Workspace role indicator in the top bar for collaborative context.
+- **Theme (`light` | `dark`):** Persisted in `localStorage` (`neural-theme`) and applied to `document.documentElement.dataset.theme`.
+- **Calm Mode (`boolean`):** Persisted in `localStorage` (`neural-calm-mode`), also respects `window.matchMedia('(prefers-reduced-motion: reduce)')` via `useAppPreferences().isReducedEffects`.
+- **Workspace Role (`LEAD` | `DEVELOPER` | `RESEARCHER` | `REVIEWER`):** Stored per-workspace in `workspace_members` and enforced server-side via `requireWorkspaceMember()`.
 
 ---
 
-## 5. Planned Data Model (Phase 2)
-SQLite + Drizzle ORM tables:
-1. `workspaces` — Active research project metadata, summary, and role context
-2. `milestones` — Project milestones with target dates and completion progress
-3. `tasks` — Kanban items (`backlog`, `in_progress`, `review`, `done`), priority, assignee, task code (`NRL-XXX`)
-4. `comments` — Task-linked speech-bubble comments with author, role, and timestamp
-5. `references` — Academic papers/sources with DOI, arXiv ID, URL, authors, year, BibTeX/APA/IEEE metadata, tags, notes
-6. `notes` — Lab notes in Markdown + LaTeX with `@mention` links to tasks/references
-7. `graph_nodes` — Neural Graph entities (`hypothesis`, `paper`, `dataset`, `task`) with coordinates & linked entity IDs
-8. `graph_edges` — Labeled directional edges between graph nodes
-9. `activity_logs` — Audit trail of workspace actions for the dashboard feed
-
----
-
-## 6. Phased Execution Plan
-- **Phase 1 (Current):** `DESIGN_SYSTEM.md`, `ARCHITECTURE.md`, Next.js + Tailwind + Fonts setup, theme/halftone/speedline CSS, `AppProvider`, `MangaPanel`, `BrutalButton`, `SpeechBubble`, `SfxStamp`, `AppShell`, and placeholder route shells.
-- **Phase 2:** Drizzle + SQLite (`@libsql/client`) schema, connection helper, and rich research seed script.
-- **Phase 3:** Workspace Dashboard (`/`) & Interactive Kanban Board (`/board`) with full CRUD, `@dnd-kit` drag-and-drop, Impact-Frame SFX, and Speech-Bubble comments.
-- **Phase 4:** Neural Graph View (`/graph`), Smart Reference Vault (`/references` + Crossref/arXiv API), Lab Notes (`/notes` Markdown + KaTeX + `@mention`), and Export/Settings (`/settings`).
+## 5. Data Model
+SQLite / Turso + Drizzle ORM tables (`src/db/schema.ts`):
+1. `user`, `session`, `account`, `verification` — Better Auth identity and session tables
+2. `workspaces` — Research workspace metadata (`id`, `name`, `code`, `description`)
+3. `workspace_members` — Workspace memberships, roles, and `lastSeenAt` presence timestamps
+4. `workspace_invites` — Shareable token links and direct `@username` invitations
+5. `milestones` — Project milestones with completion state and ordering
+6. `tasks` — Kanban items (`backlog`, `in_progress`, `review`, `done`), priority, assignee, task code (`NR-XXX`)
+7. `comments` — Workspace and task-linked comments with author, role, and timestamp
+8. `references` — Academic papers/sources with DOI, arXiv ID, URL, authors, year, abstract, tags, BibTeX
+9. `notes` — Lab notes in Markdown + KaTeX with `@NR-` and `@ref-` mention links
+10. `graph_nodes` & `graph_edges` — Neural Graph entities (`hypothesis`, `paper`, `dataset`, `task`) and labeled directional edges

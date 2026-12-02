@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { graphEdges, graphNodes } from "@/db/schema";
@@ -12,7 +12,7 @@ export type GraphActionResult =
   | { ok: false; error: string };
 
 function nowStamp(): string {
-  return new Date().toISOString().slice(0, 19).replace("T", " ");
+  return new Date().toISOString();
 }
 
 const createNodeSchema = z.object({
@@ -246,6 +246,26 @@ export async function createGraphEdge(
       "RESEARCHER",
     ]);
 
+    const nodesInWorkspace = await db
+      .select({ id: graphNodes.id })
+      .from(graphNodes)
+      .where(
+        and(
+          eq(graphNodes.workspaceId, parsed.data.workspaceId),
+          inArray(graphNodes.id, [
+            parsed.data.sourceNodeId,
+            parsed.data.targetNodeId,
+          ])
+        )
+      );
+
+    if (nodesInWorkspace.length !== 2) {
+      return {
+        ok: false,
+        error: "Both source and target nodes must belong to this workspace.",
+      };
+    }
+
     const id = `edge-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const ts = nowStamp();
 
@@ -314,11 +334,21 @@ export async function updateGraphEdge(input: {
       await tx
         .update(graphEdges)
         .set({ label: input.label.trim() })
-        .where(eq(graphEdges.id, edge.id));
+        .where(
+          and(
+            eq(graphEdges.id, edge.id),
+            eq(graphEdges.workspaceId, input.workspaceId)
+          )
+        );
       await tx
         .update(graphNodes)
         .set({ updatedAt: ts })
-        .where(eq(graphNodes.id, edge.sourceNodeId));
+        .where(
+          and(
+            eq(graphNodes.id, edge.sourceNodeId),
+            eq(graphNodes.workspaceId, input.workspaceId)
+          )
+        );
     });
 
     revalidatePath(`/w/${input.workspaceId}`);
@@ -357,11 +387,23 @@ export async function deleteGraphEdge(input: {
 
     const ts = nowStamp();
     await db.transaction(async (tx) => {
-      await tx.delete(graphEdges).where(eq(graphEdges.id, edge.id));
+      await tx
+        .delete(graphEdges)
+        .where(
+          and(
+            eq(graphEdges.id, edge.id),
+            eq(graphEdges.workspaceId, input.workspaceId)
+          )
+        );
       await tx
         .update(graphNodes)
         .set({ updatedAt: ts })
-        .where(eq(graphNodes.id, edge.sourceNodeId));
+        .where(
+          and(
+            eq(graphNodes.id, edge.sourceNodeId),
+            eq(graphNodes.workspaceId, input.workspaceId)
+          )
+        );
     });
 
     revalidatePath(`/w/${input.workspaceId}`);

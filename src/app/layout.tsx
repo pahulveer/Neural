@@ -1,19 +1,13 @@
 import type { Metadata } from "next";
-import { Architects_Daughter, Balsamiq_Sans, JetBrains_Mono } from "next/font/google";
+import { Barlow, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/components/providers/AppProvider";
 import { AppShell } from "@/components/layout/AppShell";
 
-const balsamiqSans = Balsamiq_Sans({
-  variable: "--font-balsamiq-sans",
+const barlow = Barlow({
+  variable: "--font-barlow",
   subsets: ["latin"],
-  weight: ["400", "700"],
-});
-
-const architectsDaughter = Architects_Daughter({
-  variable: "--font-architects-daughter",
-  subsets: ["latin"],
-  weight: "400",
+  weight: ["400", "500", "600", "700"],
 });
 
 const jetbrainsMono = JetBrains_Mono({
@@ -37,7 +31,7 @@ export default function RootLayout({
     <html
       lang="en"
       data-theme="light"
-      className={`${balsamiqSans.variable} ${architectsDaughter.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${barlow.variable} ${jetbrainsMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full font-sans">

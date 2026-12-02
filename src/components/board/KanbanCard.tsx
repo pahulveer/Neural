@@ -1,9 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useRef } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { MessageSquare } from "lucide-react";
+import { GripVertical, MessageSquare } from "lucide-react";
 import { useAppPreferences } from "@/components/providers/AppProvider";
 import { NeoAvatar } from "@/components/ui/NeoAvatar";
 import { NeoBadge } from "@/components/ui/NeoBadge";
@@ -24,6 +24,7 @@ export function KanbanCard({
   onSelect,
 }: KanbanCardProps) {
   const { isReducedEffects } = useAppPreferences();
+  const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
   const {
     attributes,
     listeners,
@@ -48,7 +49,19 @@ export function KanbanCard({
       style={style}
       {...attributes}
       {...listeners}
-      onClick={() => onSelect(task)}
+      onPointerDown={(e) => {
+        pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
+        listeners?.onPointerDown?.(e);
+      }}
+      onClick={(e) => {
+        if (isDragging) return;
+        const start = pointerDownPosRef.current;
+        pointerDownPosRef.current = null;
+        if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 5) {
+          return;
+        }
+        onSelect(task);
+      }}
       className={cn(
         "neo-raised p-3.5 select-none transition-transform duration-100",
         canDrag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
@@ -57,9 +70,18 @@ export function KanbanCard({
       )}
     >
       <div className="flex items-center justify-between gap-2 mb-2">
-        <span className="font-mono text-[10px] font-semibold tracking-wider text-ink-muted">
-          {task.code}
-        </span>
+        <div className="flex items-center gap-1.5">
+          {canDrag && (
+            <GripVertical
+              className="w-3.5 h-3.5 text-ink-muted/70 shrink-0"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+          )}
+          <span className="font-mono text-[11px] font-semibold tracking-wider text-ink-muted">
+            {task.code}
+          </span>
+        </div>
         {task.priority === "high" && (
           <NeoBadge variant="ink">HIGH</NeoBadge>
         )}
@@ -73,7 +95,7 @@ export function KanbanCard({
       </p>
 
       <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-hairline">
-        <span className="inline-flex items-center gap-1 font-mono text-[10px] text-ink-muted">
+        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-ink-muted">
           <MessageSquare className="w-3.5 h-3.5" strokeWidth={2} />
           <span>{task.commentCount}</span>
         </span>
@@ -92,9 +114,16 @@ export function KanbanCardOverlay({ task }: { task: BoardTask }) {
   return (
     <div className="neo-raised-lg p-3.5 rotate-[1.5deg] cursor-grabbing w-[272px]">
       <div className="flex items-center justify-between gap-2 mb-2">
-        <span className="font-mono text-[10px] font-semibold tracking-wider text-ink-muted">
-          {task.code}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <GripVertical
+            className="w-3.5 h-3.5 text-ink-muted/70 shrink-0"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+          <span className="font-mono text-[11px] font-semibold tracking-wider text-ink-muted">
+            {task.code}
+          </span>
+        </div>
         {task.priority === "high" && <NeoBadge variant="ink">HIGH</NeoBadge>}
       </div>
 
@@ -103,7 +132,7 @@ export function KanbanCardOverlay({ task }: { task: BoardTask }) {
       </p>
 
       <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-hairline">
-        <span className="inline-flex items-center gap-1 font-mono text-[10px] text-ink-muted">
+        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-ink-muted">
           <MessageSquare className="w-3.5 h-3.5" strokeWidth={2} />
           <span>{task.commentCount}</span>
         </span>

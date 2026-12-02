@@ -10,7 +10,6 @@ import React, {
 } from "react";
 
 export type ThemeMode = "light" | "dark";
-export type WorkspaceRole = "Lead" | "Researcher" | "Reviewer";
 
 interface AppPreferencesContextValue {
   theme: ThemeMode;
@@ -22,8 +21,6 @@ interface AppPreferencesContextValue {
   prefersReducedMotion: boolean;
   /** True when either Calm Mode is enabled or OS prefers-reduced-motion is active */
   isReducedEffects: boolean;
-  role: WorkspaceRole;
-  setRole: (role: WorkspaceRole) => void;
   mounted: boolean;
 }
 
@@ -34,7 +31,6 @@ const AppPreferencesContext = createContext<AppPreferencesContextValue | null>(
 const STORAGE_KEYS = {
   theme: "neural-theme",
   calmMode: "neural-calm-mode",
-  role: "neural-role",
 } as const;
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
@@ -42,7 +38,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [calmMode, setCalmModeState] = useState<boolean>(false);
   const [prefersReducedMotion, setPrefersReducedMotion] =
     useState<boolean>(false);
-  const [role, setRoleState] = useState<WorkspaceRole>("Lead");
   const [mounted, setMounted] = useState<boolean>(false);
 
   useEffect(() => {
@@ -52,7 +47,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.setAttribute("data-theme", resolvedTheme);
 
     const savedCalm = localStorage.getItem(STORAGE_KEYS.calmMode);
-    const savedRole = localStorage.getItem(STORAGE_KEYS.role);
     const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     queueMicrotask(() => {
@@ -61,13 +55,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       if (savedCalm === "true") {
         setCalmModeState(true);
-      }
-      if (
-        savedRole === "Lead" ||
-        savedRole === "Researcher" ||
-        savedRole === "Reviewer"
-      ) {
-        setRoleState(savedRole);
       }
       setPrefersReducedMotion(mediaQuery.matches);
       setMounted(true);
@@ -102,11 +89,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCalmMode(!calmMode);
   }, [calmMode, setCalmMode]);
 
-  const setRole = useCallback((next: WorkspaceRole) => {
-    setRoleState(next);
-    localStorage.setItem(STORAGE_KEYS.role, next);
-  }, []);
-
   const value = useMemo<AppPreferencesContextValue>(
     () => ({
       theme,
@@ -117,8 +99,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       toggleCalmMode,
       prefersReducedMotion,
       isReducedEffects: calmMode || prefersReducedMotion,
-      role,
-      setRole,
       mounted,
     }),
     [
@@ -129,8 +109,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setCalmMode,
       toggleCalmMode,
       prefersReducedMotion,
-      role,
-      setRole,
       mounted,
     ]
   );
