@@ -13,6 +13,8 @@ import {
 } from "@/db/schema";
 import { requireWorkspaceMember } from "@/lib/workspace-auth";
 
+export const preferredRegion = "bom1";
+
 export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ workspaceId: string }> }

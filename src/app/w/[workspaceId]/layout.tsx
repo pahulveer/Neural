@@ -15,6 +15,8 @@ import {
 } from "@/lib/workspace-auth";
 import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
 
+export const preferredRegion = "bom1";
+
 async function WorkspaceLayoutInner({
   params,
   children,
@@ -29,18 +31,16 @@ async function WorkspaceLayoutInner({
     redirect(`/login?redirect=${encodeURIComponent(`/w/${workspaceId}`)}`);
   }
 
-  const [workspace] = await db
-    .select()
-    .from(workspaces)
-    .where(eq(workspaces.id, workspaceId))
-    .limit(1);
+  const [[workspace], membership] = await Promise.all([
+    db
+      .select()
+      .from(workspaces)
+      .where(eq(workspaces.id, workspaceId))
+      .limit(1),
+    getWorkspaceMembership(workspaceId, currentUser.id),
+  ]);
 
-  if (!workspace) {
-    redirect("/projects");
-  }
-
-  const membership = await getWorkspaceMembership(workspaceId, currentUser.id);
-  if (!membership) {
+  if (!workspace || !membership) {
     redirect("/projects");
   }
 

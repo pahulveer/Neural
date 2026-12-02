@@ -70,13 +70,41 @@ export function WorkspaceShell({
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggleTheme, mounted } = useAppPreferences();
-  const { activeMembers, lastSyncedAt } = useWorkspaceSync(workspace.id);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const { activeMembers, lastSyncedAt } = useWorkspaceSync(workspace.id, {
+    paused: pendingHref !== null,
+  });
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [teamModalOpen, setTeamModalOpen] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
+
+  const handleNavClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    href: string
+  ) => {
+    setMobileOpen(false);
+    if (
+      e.metaKey ||
+      e.ctrlKey ||
+      e.shiftKey ||
+      e.altKey ||
+      e.button !== 0
+    ) {
+      return;
+    }
+    if (href !== pathname) {
+      setPendingHref(href);
+    }
+  };
+
+  const activePath = pendingHref ?? pathname;
 
   const base = `/w/${workspace.id}`;
   const showQuickCapture =
@@ -133,7 +161,8 @@ export function WorkspaceShell({
         <div className="px-4 pt-5 pb-4 flex items-center justify-between">
           <Link
             href={base}
-            onClick={() => setMobileOpen(false)}
+            prefetch={true}
+            onClick={(e) => handleNavClick(e, base)}
             className="flex items-center gap-3"
           >
             <div className="neo-raised w-9 h-9 rounded-[8px] flex items-center justify-center font-sans font-bold text-base text-ink">
@@ -167,15 +196,16 @@ export function WorkspaceShell({
 
           {navItems.map((item) => {
             const isActive = item.exact
-              ? pathname === item.href
-              : pathname.startsWith(item.href);
+              ? activePath === item.href
+              : activePath.startsWith(item.href);
             const Icon = item.icon;
 
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setMobileOpen(false)}
+                prefetch={true}
+                onClick={(e) => handleNavClick(e, item.href)}
                 className={cn(
                   "flex items-center gap-2.5 px-3 py-2 rounded-[8px] text-[13px] font-medium transition-all duration-100",
                   isActive
@@ -262,10 +292,16 @@ export function WorkspaceShell({
           <div className="flex items-center gap-1 shrink-0">
             <Link
               href={`${base}/settings`}
-              onClick={() => setMobileOpen(false)}
+              prefetch={true}
+              onClick={(e) => handleNavClick(e, `${base}/settings`)}
               title="Settings"
               aria-label="Settings"
-              className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[8px] text-ink-muted hover:text-ink hover:bg-inset/70 transition-colors"
+              className={cn(
+                "p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[8px] transition-all duration-100",
+                activePath.startsWith(`${base}/settings`)
+                  ? "neo-pressed text-ink"
+                  : "text-ink-muted hover:text-ink hover:bg-inset/70"
+              )}
             >
               <SlidersHorizontal className="w-4 h-4" strokeWidth={2} />
             </Link>
@@ -389,6 +425,16 @@ export function WorkspaceShell({
             )}
           </div>
         </header>
+
+        <div className="no-print sticky top-14 z-20 h-[2px] w-full overflow-hidden pointer-events-none">
+          {pendingHref && (
+            <div
+              role="progressbar"
+              aria-label="Loading workspace page"
+              className="h-full w-full bg-ink animate-neo-nav-bar"
+            />
+          )}
+        </div>
 
         <main className="print-main flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto">
           {children}

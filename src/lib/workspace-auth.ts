@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -11,14 +12,14 @@ export type WorkspaceMemberRole =
   | "RESEARCHER"
   | "REVIEWER";
 
-export async function getCurrentUser() {
+export const getCurrentUser = cache(async () => {
   const session = await auth.api.getSession({
     headers: await headers(),
   });
   return session?.user ?? null;
-}
+});
 
-export async function requireUser(redirectTo?: string) {
+export const requireUser = cache(async (redirectTo?: string) => {
   const user = await getCurrentUser();
   if (!user) {
     const dest = redirectTo
@@ -27,60 +28,60 @@ export async function requireUser(redirectTo?: string) {
     redirect(dest);
   }
   return user;
-}
+});
 
-export async function getWorkspaceMembership(
-  workspaceId: string,
-  userId: string
-) {
-  const [member] = await db
-    .select()
-    .from(workspaceMembers)
-    .where(
-      and(
-        eq(workspaceMembers.workspaceId, workspaceId),
-        eq(workspaceMembers.userId, userId)
+export const getWorkspaceMembership = cache(
+  async (workspaceId: string, userId: string) => {
+    const [member] = await db
+      .select()
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspaceId),
+          eq(workspaceMembers.userId, userId)
+        )
       )
-    )
-    .limit(1);
+      .limit(1);
 
-  return member ?? null;
-}
-
-export async function requireWorkspaceMember(
-  workspaceId: string,
-  allowedRoles?: WorkspaceMemberRole[]
-) {
-  const user = await getCurrentUser();
-  if (!user) {
-    throw new Error("UNAUTHENTICATED");
+    return member ?? null;
   }
+);
 
-  const [workspace] = await db
-    .select()
-    .from(workspaces)
-    .where(eq(workspaces.id, workspaceId))
-    .limit(1);
+export const requireWorkspaceMember = cache(
+  async (workspaceId: string, allowedRoles?: WorkspaceMemberRole[]) => {
+    const user = await getCurrentUser();
+    if (!user) {
+      throw new Error("UNAUTHENTICATED");
+    }
 
-  if (!workspace) {
-    throw new Error("WORKSPACE_NOT_FOUND");
+    const [[workspace], member] = await Promise.all([
+      db
+        .select()
+        .from(workspaces)
+        .where(eq(workspaces.id, workspaceId))
+        .limit(1),
+      getWorkspaceMembership(workspaceId, user.id),
+    ]);
+
+    if (!workspace) {
+      throw new Error("WORKSPACE_NOT_FOUND");
+    }
+
+    if (!member) {
+      throw new Error("FORBIDDEN_NOT_MEMBER");
+    }
+
+    if (
+      allowedRoles &&
+      allowedRoles.length > 0 &&
+      !allowedRoles.includes(member.role)
+    ) {
+      throw new Error("FORBIDDEN_ROLE");
+    }
+
+    return { user, member, workspace };
   }
-
-  const member = await getWorkspaceMembership(workspaceId, user.id);
-  if (!member) {
-    throw new Error("FORBIDDEN_NOT_MEMBER");
-  }
-
-  if (
-    allowedRoles &&
-    allowedRoles.length > 0 &&
-    !allowedRoles.includes(member.role)
-  ) {
-    throw new Error("FORBIDDEN_ROLE");
-  }
-
-  return { user, member, workspace };
-}
+);
 
 export function mapWorkspaceAuthError(
   err: unknown,
