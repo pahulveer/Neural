@@ -1,0 +1,249 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { generateBibtex } from "@/lib/citations";
+import { getCurrentUser, requireWorkspaceMember } from "@/lib/workspace-auth";
+
+const lookupBodySchema = z.object({
+  query: z.string().trim().min(2),
+  workspaceId: z.string().optional(),
+});
+
+function extractArxivId(raw: string): string | null {
+  const trimmed = raw.trim();
+  const urlMatch = trimmed.match(/arxiv\.org\/(?:abs|pdf)\/([a-z\-]+\/\d{7}|\d{4}\.\d{4,5}(?:v\d+)?)/i);
+  if (urlMatch) return urlMatch[1];
+
+  const prefixMatch = trimmed.match(/^arxiv:\s*([a-z\-]+\/\d{7}|\d{4}\.\d{4,5}(?:v\d+)?)$/i);
+  if (prefixMatch) return prefixMatch[1];
+
+  if (/^\d{4}\.\d{4,5}(?:v\d+)?$/.test(trimmed)) {
+    return trimmed;
+  }
+  return null;
+}
+
+function extractDoi(raw: string): string | null {
+  const trimmed = raw.trim();
+  const urlMatch = trimmed.match(/doi\.org\/(10\.\d{4,9}\/[-._;()/:A-Z0-9]+)/i);
+  if (urlMatch) return urlMatch[1];
+
+  const prefixMatch = trimmed.match(/^doi:\s*(10\.\d{4,9}\/[-._;()/:A-Z0-9]+)$/i);
+  if (prefixMatch) return prefixMatch[1];
+
+  if (/^10\.\d{4,9}\/[-._;()/:A-Z0-9]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  return null;
+}
+
+function stripTags(input: string): string {
+  return input.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function decodeXmlEntities(input: string): string {
+  return input
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const parsed = lookupBodySchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Please provide a valid DOI, arXiv ID, or URL." },
+        { status: 400 }
+      );
+    }
+
+    if (parsed.data.workspaceId) {
+      await requireWorkspaceMember(parsed.data.workspaceId);
+    } else {
+      const user = await getCurrentUser();
+      if (!user) {
+        return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
+      }
+    }
+
+    const query = parsed.data.query;
+    const arxivId = extractArxivId(query);
+    const doi = extractDoi(query);
+
+    if (arxivId) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      try {
+        const res = await fetch(
+          `https://export.arxiv.org/api/query?id_list=${encodeURIComponent(arxivId)}`,
+          { signal: controller.signal, cache: "no-store" }
+        );
+        clearTimeout(timer);
+
+        if (!res.ok) {
+          return NextResponse.json(
+            { error: "arXiv lookup failed. Please enter details manually." },
+            { status: 502 }
+          );
+        }
+
+        const xml = await res.text();
+        const entryMatch = xml.match(/<entry>([\s\S]*?)<\/entry>/i);
+        if (!entryMatch) {
+          return NextResponse.json(
+            { error: "No arXiv paper found for that ID." },
+            { status: 404 }
+          );
+        }
+
+        const entry = entryMatch[1];
+        const titleRaw = entry.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? "";
+        const summaryRaw = entry.match(/<summary>([\s\S]*?)<\/summary>/i)?.[1] ?? "";
+        const publishedRaw = entry.match(/<published>([\s\S]*?)<\/published>/i)?.[1] ?? "";
+        const authorMatches = [...entry.matchAll(/<author>\s*<name>([\s\S]*?)<\/name>[\s\S]*?<\/author>/gi)];
+
+        const title = decodeXmlEntities(stripTags(titleRaw));
+        const abstract = decodeXmlEntities(stripTags(summaryRaw));
+        const authors = authorMatches
+          .map((m) => decodeXmlEntities(stripTags(m[1])))
+          .filter(Boolean)
+          .join(", ");
+        const yearMatch = publishedRaw.match(/^(\d{4})/);
+        const year = yearMatch ? Number.parseInt(yearMatch[1], 10) : new Date().getFullYear();
+        const sourceUrl = `https://arxiv.org/abs/${arxivId}`;
+        const inferredDoi = `10.48550/arXiv.${arxivId.replace(/v\d+$/i, "")}`;
+
+        if (!title) {
+          return NextResponse.json(
+            { error: "arXiv entry had no title. Please enter manually." },
+            { status: 404 }
+          );
+        }
+
+        const bibtex = generateBibtex({
+          title,
+          authors: authors || "Unknown",
+          year,
+          doi: inferredDoi,
+          sourceUrl,
+        });
+
+        return NextResponse.json({
+          title,
+          authors: authors || "Unknown",
+          year,
+          doi: inferredDoi,
+          sourceUrl,
+          abstract,
+          bibtex,
+        });
+      } catch {
+        clearTimeout(timer);
+        return NextResponse.json(
+          { error: "arXiv API unreachable. Falling back to manual entry." },
+          { status: 504 }
+        );
+      }
+    }
+
+    if (doi) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      try {
+        const res = await fetch(
+          `https://api.crossref.org/works/${encodeURIComponent(doi)}`,
+          {
+            signal: controller.signal,
+            headers: {
+              Accept: "application/json",
+              "User-Agent": "NeuralResearchLab/1.0 (mailto:lab@neural.local)",
+            },
+            cache: "no-store",
+          }
+        );
+        clearTimeout(timer);
+
+        if (!res.ok) {
+          return NextResponse.json(
+            { error: "Crossref could not resolve that DOI. Enter details manually." },
+            { status: 404 }
+          );
+        }
+
+        const json = (await res.json()) as {
+          message?: {
+            title?: string[];
+            author?: Array<{ given?: string; family?: string; name?: string }>;
+            published?: { "date-parts"?: number[][] };
+            "published-print"?: { "date-parts"?: number[][] };
+            "published-online"?: { "date-parts"?: number[][] };
+            abstract?: string;
+            URL?: string;
+          };
+        };
+
+        const msg = json.message;
+        if (!msg) {
+          return NextResponse.json(
+            { error: "Empty Crossref response." },
+            { status: 404 }
+          );
+        }
+
+        const title = stripTags(msg.title?.[0] ?? "");
+        const authors = (msg.author ?? [])
+          .map((a) => {
+            if (a.family && a.given) return `${a.family}, ${a.given}`;
+            return a.name ?? a.family ?? "";
+          })
+          .filter(Boolean)
+          .join(", ");
+        const year =
+          msg.published?.["date-parts"]?.[0]?.[0] ??
+          msg["published-print"]?.["date-parts"]?.[0]?.[0] ??
+          msg["published-online"]?.["date-parts"]?.[0]?.[0] ??
+          new Date().getFullYear();
+        const abstract = msg.abstract ? stripTags(msg.abstract) : "";
+        const sourceUrl = msg.URL ?? `https://doi.org/${doi}`;
+        const bibtex = generateBibtex({
+          title: title || doi,
+          authors: authors || "Unknown",
+          year,
+          doi,
+          sourceUrl,
+        });
+
+        return NextResponse.json({
+          title: title || doi,
+          authors: authors || "Unknown",
+          year,
+          doi,
+          sourceUrl,
+          abstract,
+          bibtex,
+        });
+      } catch {
+        clearTimeout(timer);
+        return NextResponse.json(
+          { error: "Crossref API unreachable. Falling back to manual entry." },
+          { status: 504 }
+        );
+      }
+    }
+
+    return NextResponse.json(
+      {
+        error:
+          "Unrecognized identifier. Enter a DOI (10.xxxx/...), arXiv ID (2305.12345), or URL — or fill fields manually below.",
+      },
+      { status: 422 }
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Unauthorized";
+    const status = msg === "UNAUTHENTICATED" ? 401 : 403;
+    return NextResponse.json({ error: msg }, { status });
+  }
+}
