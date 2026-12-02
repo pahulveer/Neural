@@ -1,6 +1,6 @@
 # NEURAL
 
-**A Neo-Skeuomorphic research collaboration workspace for projects, Kanban workflows, knowledge graphs, citations, and math-enabled lab notes.**
+**Research collaboration workspace for projects, Kanban workflows, knowledge graphs, citations, and math-enabled lab notes.**
 
 [![Next.js](https://img.shields.io/badge/Next.js-16.4.6-22211F?style=flat-square&logo=nextdotjs&logoColor=FAF8F4)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19.3.0-22211F?style=flat-square&logo=react&logoColor=FAF8F4)](https://react.dev/)
