@@ -146,9 +146,6 @@ export function ProjectsHubClient({
           <span className="font-sans font-bold text-sm tracking-tight text-ink">
             NEURAL
           </span>
-          <span className="hidden sm:inline font-mono text-[10px] text-ink-muted uppercase tracking-widest">
-            {"// WORKSPACE HUB"}
-          </span>
         </div>
 
         <div className="flex items-center gap-3">

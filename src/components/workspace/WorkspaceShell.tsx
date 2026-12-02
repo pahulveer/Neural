@@ -330,8 +330,8 @@ export function WorkspaceShell({
               onChange={() => toggleTheme()}
               title={
                 theme === "dark"
-                  ? "Switch to Warm Architectural Paper"
-                  : "Switch to Matte Charcoal"
+                  ? "Switch to Light Mode"
+                  : "Switch to Dark Mode"
               }
             />
 

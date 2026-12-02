@@ -172,7 +172,7 @@ export function WorkspaceSettingsClient({
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 disabled={!isLead || saving}
-                placeholder="LAB // SPARSE-01"
+                placeholder="SPARSE-01"
                 required
                 minLength={2}
                 maxLength={40}
@@ -254,9 +254,9 @@ export function WorkspaceSettingsClient({
                   <div className="font-mono text-[11px] text-ink-muted">
                     {mounted
                       ? theme === "dark"
-                        ? "Dark Charcoal (Matte Charcoal Tactile)"
-                        : "Light Paper (Warm Architectural Paper)"
-                      : "Light Paper (Warm Architectural Paper)"}
+                        ? "Dark"
+                        : "Light"
+                      : "Light"}
                   </div>
                 </div>
                 <NeoSwitch

@@ -25,7 +25,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "NEURAL — Research Collaboration",
   description:
-    "Neo-Skeuomorphic workspace for academic research collaboration, knowledge graphs, and peer review.",
+    "Workspace for academic research collaboration, knowledge graphs, and peer review.",
 };
 
 export default function RootLayout({

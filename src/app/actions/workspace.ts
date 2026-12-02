@@ -49,9 +49,7 @@ export async function createWorkspaceAction(
     .replace(/^-|-$/g, "")
     .slice(0, 28);
   const workspaceId = `ws-${slug || "lab"}-${Date.now().toString(36)}`;
-  const formattedCode = parsed.data.code.toUpperCase().startsWith("LAB //")
-    ? parsed.data.code.toUpperCase()
-    : `LAB // ${parsed.data.code.toUpperCase()}`;
+  const formattedCode = parsed.data.code.toUpperCase();
 
   await db.insert(workspaces).values({
     id: workspaceId,
@@ -453,10 +451,7 @@ export async function updateWorkspaceAction(
       };
     }
 
-    const rawCode = parsed.data.code.toUpperCase();
-    const formattedCode = rawCode.startsWith("LAB //")
-      ? rawCode
-      : `LAB // ${rawCode}`;
+    const formattedCode = parsed.data.code.toUpperCase();
 
     await db
       .update(workspaces)

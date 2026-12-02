@@ -67,7 +67,7 @@ async function seed() {
     .values({
       id: WORKSPACE_ID,
       name: "Sparse Circuits Study",
-      code: "LAB // SPARSE CIRCUITS",
+      code: "SPARSE CIRCUITS",
       description:
         "Mechanistic interpretability study isolating monosemantic attention circuits in Pythia-410M using L1-regularized sparse autoencoders.",
       createdByUserId: satoId,

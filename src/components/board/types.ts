@@ -37,8 +37,8 @@ export const BOARD_COLUMNS: {
   id: TaskStatus;
   label: string;
 }[] = [
-  { id: "backlog", label: "01 // BACKLOG" },
-  { id: "in_progress", label: "02 // IN PROGRESS" },
-  { id: "review", label: "03 // IN REVIEW" },
-  { id: "done", label: "04 // DONE" },
+  { id: "backlog", label: "Backlog" },
+  { id: "in_progress", label: "In Progress" },
+  { id: "review", label: "In Review" },
+  { id: "done", label: "Done" },
 ];

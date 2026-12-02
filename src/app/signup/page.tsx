@@ -80,10 +80,6 @@ function SignupForm() {
               review experimental milestones side-by-side.
             </p>
           </div>
-
-          <div className="neo-inset p-3 font-mono text-[11px] text-ink-muted">
-            WARM ARCHITECTURAL PAPER // NEO-SKEUO KIT
-          </div>
         </NeoCard>
 
         <NeoCard
@@ -92,9 +88,6 @@ function SignupForm() {
           bodyClassName="p-7 flex flex-col justify-center"
         >
           <div className="border-b border-hairline pb-4 mb-5">
-            <div className="font-mono text-[10px] uppercase tracking-widest text-ink-muted mb-1">
-              REGISTER // LAB ACCOUNT
-            </div>
             <h2 className="font-display text-2xl font-bold tracking-tight text-ink">
               Create your account
             </h2>
