@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Background,
   BackgroundVariant,
@@ -34,7 +35,7 @@ import {
 } from "@/app/actions/graph";
 import { NeoBadge } from "@/components/ui/NeoBadge";
 import { NeoButton } from "@/components/ui/NeoButton";
-import { NeoInput, NeoSelect } from "@/components/ui/NeoInput";
+import { NeoInput, NeoSelect, NeoTextarea } from "@/components/ui/NeoInput";
 import { NeoModal } from "@/components/ui/NeoModal";
 import { useToast } from "@/components/ui/NeoToast";
 import { cn, pluralize } from "@/lib/utils";
@@ -148,6 +149,7 @@ function NeuralGraphCanvas({
   linkOptions,
   canEdit,
 }: NeuralGraphClientProps) {
+  const router = useRouter();
   const { pushToast } = useToast();
   const { fitView } = useReactFlow();
 
@@ -242,6 +244,13 @@ function NeuralGraphCanvas({
   const [newNodeLabel, setNewNodeLabel] = useState("");
   const [newNodeRefId, setNewNodeRefId] = useState("");
   const [creatingNode, setCreatingNode] = useState(false);
+
+  // AI Synthesize Modal state
+  const [synthesizeModalOpen, setSynthesizeModalOpen] = useState(false);
+  const [synthesizePrompt, setSynthesizePrompt] = useState("");
+  const [includeNotes, setIncludeNotes] = useState(true);
+  const [synthesizing, setSynthesizing] = useState(false);
+  const [synthesizeError, setSynthesizeError] = useState<string | null>(null);
 
   // Inspector form state
   const selectedNode = useMemo(
@@ -532,6 +541,52 @@ function NeuralGraphCanvas({
     pushToast({ title: "Graph auto-arranged", kind: "success" });
   };
 
+  const handleSynthesizeGraph = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = synthesizePrompt.trim();
+    if (!canEdit || trimmed.length < 4 || synthesizing) return;
+
+    setSynthesizing(true);
+    setSynthesizeError(null);
+
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/ai`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "generate_graph",
+          prompt: trimmed,
+          includeNotes,
+        }),
+      });
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        createdNodes?: number;
+        createdEdges?: number;
+        error?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        setSynthesizeError(data.error ?? "Failed to synthesize graph.");
+        return;
+      }
+
+      pushToast({
+        title: "Graph synthesized",
+        detail: `Added ${pluralize(data.createdNodes ?? 0, "node")} & ${pluralize(data.createdEdges ?? 0, "edge")}`,
+        kind: "success",
+      });
+      setSynthesizePrompt("");
+      setSynthesizeModalOpen(false);
+      router.refresh();
+    } catch {
+      setSynthesizeError("Network error while synthesizing graph.");
+    } finally {
+      setSynthesizing(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -626,6 +681,20 @@ function NeuralGraphCanvas({
             <NeoButton size="sm" variant="secondary" onClick={handleAutoLayout}>
               <LayoutGrid className="w-3.5 h-3.5" strokeWidth={2} />
               Auto-Layout
+            </NeoButton>
+          )}
+          {canEdit && (
+            <NeoButton
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setSynthesizeError(null);
+                setSynthesizeModalOpen(true);
+              }}
+              title="Synthesize nodes & edges with Gemini"
+            >
+              <span aria-hidden="true">✦</span>
+              <span>AI Synthesize</span>
             </NeoButton>
           )}
           {canEdit && (selectedNode || selectedEdge) && (
@@ -883,6 +952,80 @@ function NeuralGraphCanvas({
             </NeoButton>
             <NeoButton type="submit" loading={creatingNode}>
               Create Node
+            </NeoButton>
+          </div>
+        </form>
+      </NeoModal>
+
+      {/* AI Synthesize Graph Modal */}
+      <NeoModal
+        open={synthesizeModalOpen}
+        onClose={() => {
+          if (!synthesizing) setSynthesizeModalOpen(false);
+        }}
+        title="AI Graph Synthesis"
+        subtitle="POWERED BY GEMINI"
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleSynthesizeGraph} className="space-y-4">
+          <div>
+            <label
+              htmlFor="ai-graph-prompt"
+              className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1"
+            >
+              Synthesis Prompt
+            </label>
+            <NeoTextarea
+              id="ai-graph-prompt"
+              data-autofocus
+              rows={4}
+              maxLength={1000}
+              disabled={synthesizing}
+              value={synthesizePrompt}
+              onChange={(e) => setSynthesizePrompt(e.target.value)}
+              placeholder="e.g., Map our sparse autoencoder training pipeline, evaluation dataset, and API endpoints..."
+              required
+            />
+          </div>
+
+          <label className="neo-inset px-3 py-2.5 flex items-center gap-2.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={includeNotes}
+              disabled={synthesizing}
+              onChange={(e) => setIncludeNotes(e.target.checked)}
+              className="w-4 h-4 accent-ink cursor-pointer shrink-0"
+            />
+            <span className="font-sans text-xs font-medium text-ink">
+              Use Lab Notes as context
+            </span>
+          </label>
+
+          {synthesizeError && (
+            <div
+              role="alert"
+              className="neo-inset px-3 py-2 border-[#B42318] text-xs font-mono text-[#B42318] dark:text-[#F4A19D]"
+            >
+              {synthesizeError}
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <NeoButton
+              type="button"
+              variant="secondary"
+              disabled={synthesizing}
+              onClick={() => setSynthesizeModalOpen(false)}
+            >
+              Cancel
+            </NeoButton>
+            <NeoButton
+              type="submit"
+              loading={synthesizing}
+              disabled={synthesizing || synthesizePrompt.trim().length < 4}
+            >
+              <span aria-hidden="true">✦</span>
+              <span>Synthesize Graph</span>
             </NeoButton>
           </div>
         </form>

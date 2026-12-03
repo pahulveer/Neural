@@ -29,6 +29,7 @@ import { NeoSwitch } from "@/components/ui/NeoSwitch";
 import { NeoModal } from "@/components/ui/NeoModal";
 import { CommandPaletteModal } from "@/components/layout/CommandPaletteModal";
 import { QuickCaptureModal } from "@/components/layout/QuickCaptureModal";
+import { AiCopilotModal } from "@/components/layout/AiCopilotModal";
 import {
   TeamCollaborationClient,
   type ActiveLinkInviteItem,
@@ -81,6 +82,7 @@ export function WorkspaceShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [aiCopilotOpen, setAiCopilotOpen] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [teamModalOpen, setTeamModalOpen] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -433,6 +435,19 @@ export function WorkspaceShell({
               </span>
             </button>
 
+            {/* ✦ Ask AI Copilot Trigger */}
+            <NeoButton
+              variant="secondary"
+              size="sm"
+              onClick={() => setAiCopilotOpen(true)}
+              title="Ask NEURAL AI Copilot"
+              aria-label="Ask AI"
+              className="rounded-full px-2.5 py-1.5 text-[11px] font-mono normal-case border-ink shadow-[0_1px_0_var(--ink)]"
+            >
+              <span aria-hidden="true">✦</span>
+              <span className="hidden sm:inline">Ask AI</span>
+            </NeoButton>
+
             {/* Primary + QUICK CAPTURE CTA */}
             {showQuickCapture && (
               <NeoButton
@@ -470,6 +485,14 @@ export function WorkspaceShell({
         workspaceId={workspace.id}
         workspaceCode={workspace.code}
         onOpenQuickCapture={() => setCaptureOpen(true)}
+      />
+
+      {/* Workspace AI Copilot Modal */}
+      <AiCopilotModal
+        open={aiCopilotOpen}
+        onClose={() => setAiCopilotOpen(false)}
+        workspaceId={workspace.id}
+        workspaceCode={workspace.code}
       />
 
       {/* Quick Capture Modal */}

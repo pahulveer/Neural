@@ -1,10 +1,14 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import hljs from "highlight.js/lib/core";
 import jsonLang from "highlight.js/lib/languages/json";
 import {
+  Bug,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Link2,
   Loader2,
@@ -15,6 +19,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { createTask } from "@/app/actions/tasks";
 import {
   createApiEndpoint,
   deleteApiEndpoint,
@@ -58,6 +63,16 @@ interface ExecuteResponseState {
   isJson: boolean;
   truncated: boolean;
   error?: string;
+}
+
+interface ApiAiAnalysis {
+  summary: string;
+  diagnosis: string;
+  suggestedBugTask?: {
+    title: string;
+    description: string;
+    priority: "HIGH" | "MEDIUM" | "LOW";
+  } | null;
 }
 
 const METHODS: ApiMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
@@ -110,6 +125,7 @@ export function ApiLabClient({
   initialSelectedId,
   canEdit,
 }: ApiLabClientProps) {
+  const router = useRouter();
   const { pushToast } = useToast();
 
   const [endpoints, setEndpoints] = useState<ApiEndpointRecord[]>(initialEndpoints);
@@ -153,17 +169,34 @@ export function ApiLabClient({
   const [copiedResponse, setCopiedResponse] = useState(false);
 
   const [response, setResponse] = useState<ExecuteResponseState | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysis, setAnalysis] = useState<ApiAiAnalysis | null>(null);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [analysisOpen, setAnalysisOpen] = useState(false);
+  const [loggingBug, setLoggingBug] = useState(false);
+  const [bugLogged, setBugLogged] = useState(false);
 
-  const selectEndpoint = useCallback((ep: ApiEndpointRecord) => {
-    setSelectedId(ep.id);
-    setName(ep.name);
-    setMethod(ep.method);
-    setUrl(ep.url);
-    setHeaders(parseHeadersJson(ep.headersJson));
-    setBody(ep.body);
-    setLinkedNodeId(ep.linkedNodeId ?? "");
-    setResponse(null);
+  const resetAnalysis = useCallback(() => {
+    setAnalysis(null);
+    setAnalysisError(null);
+    setAnalysisOpen(false);
+    setBugLogged(false);
   }, []);
+
+  const selectEndpoint = useCallback(
+    (ep: ApiEndpointRecord) => {
+      setSelectedId(ep.id);
+      setName(ep.name);
+      setMethod(ep.method);
+      setUrl(ep.url);
+      setHeaders(parseHeadersJson(ep.headersJson));
+      setBody(ep.body);
+      setLinkedNodeId(ep.linkedNodeId ?? "");
+      setResponse(null);
+      resetAnalysis();
+    },
+    [resetAnalysis]
+  );
 
   const startNewRequest = useCallback(() => {
     setSelectedId(null);
@@ -174,7 +207,8 @@ export function ApiLabClient({
     setBody("");
     setLinkedNodeId("");
     setResponse(null);
-  }, []);
+    resetAnalysis();
+  }, [resetAnalysis]);
 
   const selectedEndpoint = useMemo(
     () => endpoints.find((ep) => ep.id === selectedId) ?? null,
@@ -219,6 +253,7 @@ export function ApiLabClient({
     }
 
     setSending(true);
+    resetAnalysis();
     try {
       const res = await fetch(
         `/api/workspaces/${workspaceId}/api-lab/execute`,
@@ -267,7 +302,84 @@ export function ApiLabClient({
     } finally {
       setSending(false);
     }
-  }, [body, canEdit, headers, method, pushToast, url, workspaceId]);
+  }, [body, canEdit, headers, method, pushToast, resetAnalysis, url, workspaceId]);
+
+  const handleAnalyzeResponse = async () => {
+    if (!response || analyzing) return;
+    setAnalysisOpen(true);
+    setAnalyzing(true);
+    setAnalysisError(null);
+    setBugLogged(false);
+
+    try {
+      const payloadBody = (
+        response.error ? response.error : response.body
+      ).slice(0, 12000);
+      const res = await fetch(`/api/workspaces/${workspaceId}/ai`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "analyze_api_response",
+          method,
+          url: url.trim(),
+          status: response.status,
+          durationMs: response.durationMs,
+          responseBody: payloadBody,
+        }),
+      });
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        analysis?: ApiAiAnalysis;
+        error?: string;
+      };
+
+      if (!res.ok || !data.ok || !data.analysis) {
+        setAnalysisError(data.error ?? "Unable to analyze response.");
+        return;
+      }
+
+      setAnalysis(data.analysis);
+    } catch {
+      setAnalysisError("Network error while analyzing response.");
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleLogBugToBoard = async () => {
+    if (!canEdit || !analysis?.suggestedBugTask || loggingBug || bugLogged) {
+      return;
+    }
+    const bug = analysis.suggestedBugTask;
+    setLoggingBug(true);
+    const res = await createTask({
+      workspaceId,
+      title: bug.title.slice(0, 160),
+      description: bug.description.slice(0, 2000),
+      type: "bug",
+      priority: bug.priority.toLowerCase() as "high" | "medium" | "low",
+      status: "backlog",
+    });
+    setLoggingBug(false);
+
+    if (!res.ok) {
+      pushToast({
+        title: "Could not log bug",
+        detail: res.error,
+        kind: "info",
+      });
+      return;
+    }
+
+    setBugLogged(true);
+    pushToast({
+      title: "Bug logged to board",
+      detail: bug.title,
+      kind: "success",
+    });
+    router.refresh();
+  };
 
   const handleSave = useCallback(async () => {
     if (!canEdit) return;
@@ -803,50 +915,198 @@ export function ApiLabClient({
               )}
             </div>
 
-            {response && !response.error && (
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setResponseTab("body")}
-                    className={cn(
-                      "px-2.5 py-1 rounded-[8px] font-mono text-xs font-semibold cursor-pointer",
-                      responseTab === "body"
-                        ? "neo-pressed text-ink"
-                        : "text-ink-muted hover:text-ink"
-                    )}
-                  >
-                    Body
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setResponseTab("headers")}
-                    className={cn(
-                      "px-2.5 py-1 rounded-[8px] font-mono text-xs font-semibold cursor-pointer",
-                      responseTab === "headers"
-                        ? "neo-pressed text-ink"
-                        : "text-ink-muted hover:text-ink"
-                    )}
-                  >
-                    Headers ({Object.keys(response.headers).length})
-                  </button>
-                </div>
+            {response && (
+              <div className="flex flex-wrap items-center gap-2">
+                {!response.error && (
+                  <>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setResponseTab("body")}
+                        className={cn(
+                          "px-2.5 py-1 rounded-[8px] font-mono text-xs font-semibold cursor-pointer",
+                          responseTab === "body"
+                            ? "neo-pressed text-ink"
+                            : "text-ink-muted hover:text-ink"
+                        )}
+                      >
+                        Body
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setResponseTab("headers")}
+                        className={cn(
+                          "px-2.5 py-1 rounded-[8px] font-mono text-xs font-semibold cursor-pointer",
+                          responseTab === "headers"
+                            ? "neo-pressed text-ink"
+                            : "text-ink-muted hover:text-ink"
+                        )}
+                      >
+                        Headers ({Object.keys(response.headers).length})
+                      </button>
+                    </div>
+
+                    <NeoButton
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void handleCopyResponse()}
+                    >
+                      {copiedResponse ? (
+                        <Check className="w-3.5 h-3.5" strokeWidth={2} />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" strokeWidth={2} />
+                      )}
+                      <span>{copiedResponse ? "Copied" : "Copy Response"}</span>
+                    </NeoButton>
+                  </>
+                )}
 
                 <NeoButton
                   variant="secondary"
                   size="sm"
-                  onClick={() => void handleCopyResponse()}
+                  loading={analyzing}
+                  disabled={analyzing}
+                  onClick={() => void handleAnalyzeResponse()}
+                  title="Analyze API response with Gemini"
                 >
-                  {copiedResponse ? (
-                    <Check className="w-3.5 h-3.5" strokeWidth={2} />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" strokeWidth={2} />
-                  )}
-                  <span>{copiedResponse ? "Copied" : "Copy Response"}</span>
+                  {!analyzing && <span aria-hidden="true">✦</span>}
+                  <span>Analyze</span>
                 </NeoButton>
               </div>
             )}
           </div>
+
+          {response && (analysisOpen || analyzing || analysis || analysisError) && (
+            <div className="neo-inset p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-ink inline-flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5" strokeWidth={2} />
+                    <span>AI Insight</span>
+                  </span>
+                  <NeoBadge
+                    variant="raised"
+                    className="text-[10px] px-2 py-0.5 normal-case"
+                  >
+                    Powered by Gemini
+                  </NeoBadge>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAnalysisOpen((prev) => !prev)}
+                  aria-label={analysisOpen ? "Collapse AI insight" : "Expand AI insight"}
+                  className="p-1.5 rounded-[6px] text-ink-muted hover:text-ink hover:bg-surface/70 cursor-pointer"
+                >
+                  {analysisOpen ? (
+                    <ChevronUp className="w-4 h-4" strokeWidth={2} />
+                  ) : (
+                    <ChevronDown className="w-4 h-4" strokeWidth={2} />
+                  )}
+                </button>
+              </div>
+
+              {analysisOpen && (
+                <div className="space-y-3 pt-2 border-t border-hairline">
+                  {analyzing && (
+                    <div className="flex items-center gap-2.5 text-xs font-mono text-ink-muted">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-ink" strokeWidth={2} />
+                      <span>Diagnosing status, headers, and response body…</span>
+                    </div>
+                  )}
+
+                  {!analyzing && analysisError && (
+                    <p
+                      role="alert"
+                      className="font-mono text-xs text-[#B42318] dark:text-[#F4A19D]"
+                    >
+                      {analysisError}
+                    </p>
+                  )}
+
+                  {!analyzing && analysis && (
+                    <>
+                      <div className="space-y-1">
+                        <div className="font-mono text-[10px] font-semibold uppercase tracking-widest text-ink-muted">
+                          Summary
+                        </div>
+                        <p className="text-xs text-ink leading-relaxed">
+                          {analysis.summary}
+                        </p>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="font-mono text-[10px] font-semibold uppercase tracking-widest text-ink-muted">
+                          Diagnosis
+                        </div>
+                        <p className="text-xs text-ink leading-relaxed">
+                          {analysis.diagnosis}
+                        </p>
+                      </div>
+
+                      {analysis.suggestedBugTask && (
+                        <div className="neo-raised p-3 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <NeoBadge className="px-2 py-0.5 text-[10px] gap-1 bg-[#F4E6E4] text-[#7D2B24] border-[#96423A] dark:bg-[#2C1D1B] dark:text-[#E59E96] dark:border-[#9E4A42]">
+                                <Bug className="w-3 h-3 shrink-0" strokeWidth={2} />
+                                <span>BUG</span>
+                              </NeoBadge>
+                              <NeoBadge
+                                variant={
+                                  analysis.suggestedBugTask.priority === "HIGH"
+                                    ? "ink"
+                                    : analysis.suggestedBugTask.priority === "MEDIUM"
+                                      ? "raised"
+                                      : "inset"
+                                }
+                                className="px-2 py-0.5 text-[10px]"
+                              >
+                                {analysis.suggestedBugTask.priority}
+                              </NeoBadge>
+                            </div>
+
+                            {canEdit && (
+                              <NeoButton
+                                type="button"
+                                size="sm"
+                                variant={bugLogged ? "secondary" : "primary"}
+                                loading={loggingBug}
+                                disabled={loggingBug || bugLogged}
+                                onClick={() => void handleLogBugToBoard()}
+                              >
+                                {bugLogged ? (
+                                  <>
+                                    <Check className="w-3.5 h-3.5" strokeWidth={2} />
+                                    <span>Logged to Board</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Bug className="w-3.5 h-3.5" strokeWidth={2} />
+                                    <span>Log Bug to Board</span>
+                                  </>
+                                )}
+                              </NeoButton>
+                            )}
+                          </div>
+
+                          <div>
+                            <div className="font-sans text-xs font-bold text-ink">
+                              {analysis.suggestedBugTask.title}
+                            </div>
+                            {analysis.suggestedBugTask.description && (
+                              <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
+                                {analysis.suggestedBugTask.description}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {!response ? (
             <div className="neo-inset p-8 text-center font-mono text-xs text-ink-muted">

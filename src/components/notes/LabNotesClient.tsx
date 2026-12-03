@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { createNote, deleteNote, updateNote } from "@/app/actions/notes";
+import { LabNoteAiModal } from "@/components/notes/LabNoteAiModal";
 import { ObsidianMarkdownPreview } from "@/components/notes/ObsidianMarkdownPreview";
 import {
   SLASH_COMMANDS,
@@ -131,6 +132,7 @@ export function LabNotesClient({
   const [creatingNote, setCreatingNote] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deletingNote, setDeletingNote] = useState(false);
+  const [aiModalOpen, setAiModalOpen] = useState(false);
 
   // Sync incoming server updates when not actively dirty
   const [prevInitialNotes, setPrevInitialNotes] = useState(initialNotes);
@@ -943,6 +945,18 @@ export function LabNotesClient({
     [canEdit, activeNote, draftContent, draftTitle, persistNote]
   );
 
+  const handleApplyStructuredMarkdown = (markdown: string) => {
+    if (!canEdit || !activeNote) return;
+    setDraftContent(markdown);
+    setSaveStatus("unsaved");
+    setAiModalOpen(false);
+    pushToast({
+      title: "Structured note applied",
+      detail: "Autosaving note…",
+      kind: "success",
+    });
+  };
+
   const handleScrollToHeading = (slug: string) => {
     if (mode === "edit") {
       setMode("split");
@@ -1179,6 +1193,18 @@ export function LabNotesClient({
 
                   {canEdit && (
                     <>
+                      <NeoButton
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          closeAllPopovers();
+                          setAiModalOpen(true);
+                        }}
+                        title="Lab Note AI Actions (Extract Tasks & Structure Note)"
+                      >
+                        <span aria-hidden="true">✦</span>
+                        <span>AI</span>
+                      </NeoButton>
                       <NeoButton
                         size="sm"
                         variant="secondary"
@@ -1710,6 +1736,19 @@ export function LabNotesClient({
           </div>
         </div>
       </NeoModal>
+
+      {canEdit && activeNote && (
+        <LabNoteAiModal
+          open={aiModalOpen}
+          onClose={() => setAiModalOpen(false)}
+          workspaceId={workspaceId}
+          noteId={activeNote.id}
+          noteTitle={draftTitle || activeNote.title}
+          noteContent={draftContent}
+          existingNoteTitles={existingNoteTitles}
+          onApplyStructuredMarkdown={handleApplyStructuredMarkdown}
+        />
+      )}
     </div>
   );
 }
