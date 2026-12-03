@@ -7,7 +7,7 @@ import { ArrowRight } from "lucide-react";
 import { signUp } from "@/lib/auth-client";
 import { sanitizeRedirect } from "@/lib/utils";
 import { NeoCard } from "@/components/ui/NeoCard";
-import { NeoInput } from "@/components/ui/NeoInput";
+import { NeoInput, NeoPasswordInput } from "@/components/ui/NeoInput";
 import { NeoButton } from "@/components/ui/NeoButton";
 
 function SignupForm() {
@@ -153,9 +153,8 @@ function SignupForm() {
               >
                 Password (min 8 chars)
               </label>
-              <NeoInput
+              <NeoPasswordInput
                 id="su-pw"
-                type="password"
                 required
                 minLength={8}
                 placeholder="••••••••"

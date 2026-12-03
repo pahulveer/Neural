@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function NeoInput({
@@ -17,6 +18,36 @@ export function NeoInput({
       )}
       {...props}
     />
+  );
+}
+
+export function NeoPasswordInput({
+  className,
+  ...props
+}: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <div className="relative">
+      <NeoInput
+        type={visible ? "text" : "password"}
+        className={cn("pr-10", className)}
+        {...props}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((prev) => !prev)}
+        aria-label={visible ? "Hide password" : "Show password"}
+        aria-pressed={visible}
+        className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 rounded-[6px] text-ink-muted hover:text-ink transition-colors cursor-pointer"
+      >
+        {visible ? (
+          <EyeOff className="w-4 h-4" strokeWidth={2} />
+        ) : (
+          <Eye className="w-4 h-4" strokeWidth={2} />
+        )}
+      </button>
+    </div>
   );
 }
 

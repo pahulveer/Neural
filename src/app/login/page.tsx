@@ -7,7 +7,7 @@ import { ArrowRight } from "lucide-react";
 import { signIn } from "@/lib/auth-client";
 import { sanitizeRedirect } from "@/lib/utils";
 import { NeoCard } from "@/components/ui/NeoCard";
-import { NeoInput } from "@/components/ui/NeoInput";
+import { NeoInput, NeoPasswordInput } from "@/components/ui/NeoInput";
 import { NeoButton } from "@/components/ui/NeoButton";
 
 function LoginForm() {
@@ -118,9 +118,8 @@ function LoginForm() {
               >
                 Password
               </label>
-              <NeoInput
+              <NeoPasswordInput
                 id="login-pw"
-                type="password"
                 required
                 placeholder="••••••••"
                 value={password}
