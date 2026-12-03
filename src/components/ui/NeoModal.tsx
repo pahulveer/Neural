@@ -40,6 +40,10 @@ export function NeoModal({
   const shouldReduceMotion = isReducedEffects || Boolean(prefersReducedMotion);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -50,12 +54,12 @@ export function NeoModal({
         : null;
 
     const container = dialogRef.current;
-    if (container) {
-      const focusable = container.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    if (container && !container.contains(document.activeElement)) {
+      const preferredTarget = container.querySelector<HTMLElement>(
+        '[data-autofocus]:not([disabled]), input:not([disabled]):not([type="hidden"]), textarea:not([disabled])'
       );
-      if (focusable.length > 0) {
-        focusable[0].focus();
+      if (preferredTarget) {
+        preferredTarget.focus();
       } else {
         container.focus();
       }
@@ -63,7 +67,7 @@ export function NeoModal({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key === "Tab" && dialogRef.current) {
@@ -98,8 +102,9 @@ export function NeoModal({
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       previousFocusRef.current?.focus();
+      previousFocusRef.current = null;
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!mounted) return null;
 
