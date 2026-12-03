@@ -24,7 +24,7 @@ import { NeoCard } from "@/components/ui/NeoCard";
 import { NeoInput } from "@/components/ui/NeoInput";
 import { NeoModal } from "@/components/ui/NeoModal";
 import { useToast } from "@/components/ui/NeoToast";
-import { cn } from "@/lib/utils";
+import { cn, pluralize } from "@/lib/utils";
 
 export interface NoteItem {
   id: string;
@@ -440,7 +440,7 @@ export function LabNotesClient({
             Markdown · KaTeX Math ($E=mc^2$, $$...$$) · @NR- / @ref- Mentions
           </p>
         </div>
-        <NeoBadge variant="inset">{notesList.length} NOTES</NeoBadge>
+        <NeoBadge variant="inset">{pluralize(notesList.length, "NOTE")}</NeoBadge>
       </div>
 
       {/* Two-Pane Layout */}

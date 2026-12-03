@@ -29,6 +29,7 @@ import {
   formatIeeeCitation,
   generateBibtex,
 } from "@/lib/citations";
+import { pluralize } from "@/lib/utils";
 
 export interface ReferenceItem {
   id: string;
@@ -101,6 +102,7 @@ export function ReferencesVaultClient({
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupMessage, setLookupMessage] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ReferenceItem | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -152,6 +154,7 @@ export function ReferencesVaultClient({
     setEditingId(null);
     setLookupInput("");
     setLookupMessage(null);
+    setFormError(null);
     setForm(EMPTY_FORM);
     setModalOpen(true);
   };
@@ -160,6 +163,7 @@ export function ReferencesVaultClient({
     setEditingId(ref.id);
     setLookupInput("");
     setLookupMessage(null);
+    setFormError(null);
     setForm({
       title: ref.title,
       authors: ref.authors,
@@ -231,6 +235,7 @@ export function ReferencesVaultClient({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     setSubmitting(true);
 
     const tags = form.tagsText
@@ -257,6 +262,7 @@ export function ReferencesVaultClient({
     setSubmitting(false);
 
     if (!res.ok) {
+      setFormError(res.error);
       pushToast({ title: "Save failed", detail: res.error, kind: "info" });
       return;
     }
@@ -297,7 +303,7 @@ export function ReferencesVaultClient({
             Smart Reference Vault
           </h1>
           <p className="font-mono text-[11px] text-ink-muted uppercase tracking-wider mt-0.5">
-            {initialReferences.length} sources · Crossref &amp; arXiv resolver · 1-click citations
+            {pluralize(initialReferences.length, "source")} · Crossref &amp; arXiv resolver · 1-click citations
           </p>
         </div>
         <NeoBadge variant="inset">
@@ -640,6 +646,15 @@ export function ReferencesVaultClient({
                 }
               />
             </div>
+
+            {formError && (
+              <div
+                role="alert"
+                className="neo-inset px-3 py-2 font-mono text-xs text-red-700 dark:text-red-300"
+              >
+                {formError}
+              </div>
+            )}
 
             <div className="flex items-center justify-end gap-2 pt-2">
               <NeoButton

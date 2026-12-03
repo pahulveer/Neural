@@ -22,6 +22,7 @@ import {
   NeoSelect,
   NeoTextarea,
 } from "@/components/ui/NeoInput";
+import { pluralize } from "@/lib/utils";
 
 export interface ProjectSummary {
   id: string;
@@ -331,15 +332,18 @@ export function ProjectsHubClient({
                     </p>
 
                     <div className="space-y-2 pt-2 border-t border-hairline">
-                      <NeoProgress value={pct} className="h-3" />
+                      <NeoProgress
+                        value={pct}
+                        ariaLabel="Milestone progress"
+                        className="h-3"
+                      />
                       <div className="flex items-center justify-between font-mono text-[10px] text-ink-muted">
                         <span>
                           MILESTONES {completedStr} / {totalStr}
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <Users className="w-3 h-3" strokeWidth={2} />
-                          {proj.memberCount} MEMBER
-                          {proj.memberCount === 1 ? "" : "S"}
+                          {pluralize(proj.memberCount, "MEMBER")}
                         </span>
                       </div>
                     </div>

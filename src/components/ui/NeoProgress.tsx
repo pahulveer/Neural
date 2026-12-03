@@ -5,10 +5,15 @@ import { cn } from "@/lib/utils";
 
 interface NeoProgressProps {
   value: number;
+  ariaLabel?: string;
   className?: string;
 }
 
-export function NeoProgress({ value, className }: NeoProgressProps) {
+export function NeoProgress({
+  value,
+  ariaLabel = "Progress",
+  className,
+}: NeoProgressProps) {
   const clamped = Math.max(0, Math.min(100, value));
   return (
     <div
@@ -17,6 +22,7 @@ export function NeoProgress({ value, className }: NeoProgressProps) {
         className
       )}
       role="progressbar"
+      aria-label={ariaLabel}
       aria-valuenow={clamped}
       aria-valuemin={0}
       aria-valuemax={100}

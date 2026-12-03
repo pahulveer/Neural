@@ -22,6 +22,7 @@ import { NeoProgress } from "@/components/ui/NeoProgress";
 import { NeoAvatar } from "@/components/ui/NeoAvatar";
 import { NeuralGraphPreview } from "@/components/dashboard/NeuralGraphPreview";
 import { TaskReviewActions } from "@/components/workspace/TaskReviewActions";
+import { pluralize } from "@/lib/utils";
 
 const STATUS_BADGE: Record<
   "backlog" | "in_progress" | "review" | "done",
@@ -141,10 +142,10 @@ async function WorkspaceDashboardContent({
         </div>
 
         <div className="space-y-2">
-          <NeoProgress value={progressPct} />
+          <NeoProgress value={progressPct} ariaLabel="Milestone progress" />
           <div className="flex items-center justify-between font-mono text-[11px] text-ink-muted">
             <span>{progressPct}% COMPLETE</span>
-            <span>{nodeRows.length} GRAPH NODES</span>
+            <span>{pluralize(nodeRows.length, "GRAPH NODE")}</span>
           </div>
         </div>
       </NeoCard>

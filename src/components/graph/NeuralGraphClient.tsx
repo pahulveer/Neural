@@ -37,7 +37,7 @@ import { NeoButton } from "@/components/ui/NeoButton";
 import { NeoInput, NeoSelect } from "@/components/ui/NeoInput";
 import { NeoModal } from "@/components/ui/NeoModal";
 import { useToast } from "@/components/ui/NeoToast";
-import { cn } from "@/lib/utils";
+import { cn, pluralize } from "@/lib/utils";
 import { NeoGraphEdge, type NeoFlowEdge } from "./NeoGraphEdge";
 import { NeoGraphNode, type NeoFlowNode } from "./NeoGraphNode";
 import type {
@@ -541,7 +541,7 @@ function NeuralGraphCanvas({
             Neural Graph View
           </h1>
           <p className="font-mono text-[11px] text-ink-muted uppercase tracking-wider mt-0.5">
-            {nodes.length} nodes · {edges.length} edges · drag to arrange, click to inspect
+            {pluralize(nodes.length, "node")} · {pluralize(edges.length, "edge")} · drag to arrange, click to inspect
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -552,7 +552,8 @@ function NeuralGraphCanvas({
       </div>
 
       {/* Main Canvas + Inspector */}
-      <div className="relative neo-inset h-[calc(100vh-12.5rem)] min-h-[540px] w-full overflow-hidden">
+      <div className="relative flex flex-col gap-4">
+        <div className="relative neo-inset h-[calc(100vh-12.5rem)] min-h-[540px] w-full overflow-hidden">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -639,10 +640,11 @@ function NeuralGraphCanvas({
             </NeoButton>
           )}
         </div>
+        </div>
 
-        {/* Right Inspector Panel */}
+        {/* Right Inspector Panel (docked below canvas on < lg, floating right on lg+) */}
         {(selectedNode || selectedEdge) && (
-          <aside className="absolute top-3 right-3 z-10 w-[290px] max-w-[calc(100%-1.5rem)] neo-raised p-4 space-y-3">
+          <aside className="w-full neo-raised p-4 space-y-3 lg:absolute lg:top-3 lg:right-3 lg:z-10 lg:w-[290px] lg:max-w-[calc(100%-1.5rem)]">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-hairline">
               <div className="flex items-center gap-2">
                 <NeoBadge variant="ink">

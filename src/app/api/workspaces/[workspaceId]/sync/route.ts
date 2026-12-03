@@ -1,17 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import {
-  apiEndpoints,
-  comments,
-  graphNodes,
-  milestones,
-  notes,
-  references,
-  tasks,
-  user,
-  workspaceMembers,
-} from "@/db/schema";
+import { user, workspaceMembers } from "@/db/schema";
 import { requireWorkspaceMember } from "@/lib/workspace-auth";
 
 export const preferredRegion = "bom1";
@@ -26,85 +16,52 @@ export async function GET(
     const { member } = await requireWorkspaceMember(workspaceId);
     const nowIso = new Date().toISOString();
 
-    await db
-      .update(workspaceMembers)
-      .set({ lastSeenAt: nowIso })
-      .where(
-        and(
-          eq(workspaceMembers.id, member.id),
-          eq(workspaceMembers.workspaceId, workspaceId)
-        )
-      );
-
-    const [
-      membersRows,
-      latestTask,
-      latestComment,
-      latestMilestone,
-      latestNode,
-      latestNote,
-      latestRef,
-      latestApiEndpoint,
-    ] = await Promise.all([
-        db
-          .select({
-            id: workspaceMembers.id,
-            userId: workspaceMembers.userId,
-            role: workspaceMembers.role,
-            lastSeenAt: workspaceMembers.lastSeenAt,
-            name: user.name,
-            username: user.username,
-          })
-          .from(workspaceMembers)
-          .innerJoin(user, eq(workspaceMembers.userId, user.id))
-          .where(eq(workspaceMembers.workspaceId, workspaceId)),
-        db
-          .select({ updatedAt: tasks.updatedAt })
-          .from(tasks)
-          .where(eq(tasks.workspaceId, workspaceId))
-          .orderBy(desc(tasks.updatedAt))
-          .limit(1),
-        db
-          .select({ createdAt: comments.createdAt })
-          .from(comments)
-          .where(eq(comments.workspaceId, workspaceId))
-          .orderBy(desc(comments.createdAt))
-          .limit(1),
-        db
-          .select({ updatedAt: milestones.updatedAt })
-          .from(milestones)
-          .where(eq(milestones.workspaceId, workspaceId))
-          .orderBy(desc(milestones.updatedAt))
-          .limit(1),
-        db
-          .select({ updatedAt: graphNodes.updatedAt })
-          .from(graphNodes)
-          .where(eq(graphNodes.workspaceId, workspaceId))
-          .orderBy(desc(graphNodes.updatedAt))
-          .limit(1),
-        db
-          .select({ updatedAt: notes.updatedAt })
-          .from(notes)
-          .where(eq(notes.workspaceId, workspaceId))
-          .orderBy(desc(notes.updatedAt))
-          .limit(1),
-        db
-          .select({ createdAt: references.createdAt })
-          .from(references)
-          .where(eq(references.workspaceId, workspaceId))
-          .orderBy(desc(references.createdAt))
-          .limit(1),
-        db
-          .select({ updatedAt: apiEndpoints.updatedAt })
-          .from(apiEndpoints)
-          .where(eq(apiEndpoints.workspaceId, workspaceId))
-          .orderBy(desc(apiEndpoints.updatedAt))
-          .limit(1),
-      ]);
+    const [, membersRows, latestRow] = await Promise.all([
+      db
+        .update(workspaceMembers)
+        .set({ lastSeenAt: nowIso })
+        .where(
+          and(
+            eq(workspaceMembers.id, member.id),
+            eq(workspaceMembers.workspaceId, workspaceId)
+          )
+        ),
+      db
+        .select({
+          id: workspaceMembers.id,
+          userId: workspaceMembers.userId,
+          role: workspaceMembers.role,
+          lastSeenAt: workspaceMembers.lastSeenAt,
+          name: user.name,
+          username: user.username,
+        })
+        .from(workspaceMembers)
+        .innerJoin(user, eq(workspaceMembers.userId, user.id))
+        .where(eq(workspaceMembers.workspaceId, workspaceId)),
+      db.get<{
+        taskTs: string | null;
+        commentTs: string | null;
+        milestoneTs: string | null;
+        nodeTs: string | null;
+        noteTs: string | null;
+        refTs: string | null;
+        apiTs: string | null;
+      }>(sql`
+        SELECT
+          (SELECT MAX(updated_at) FROM tasks WHERE workspace_id = ${workspaceId}) AS taskTs,
+          (SELECT MAX(created_at) FROM comments WHERE workspace_id = ${workspaceId}) AS commentTs,
+          (SELECT MAX(updated_at) FROM milestones WHERE workspace_id = ${workspaceId}) AS milestoneTs,
+          (SELECT MAX(updated_at) FROM graph_nodes WHERE workspace_id = ${workspaceId}) AS nodeTs,
+          (SELECT MAX(updated_at) FROM notes WHERE workspace_id = ${workspaceId}) AS noteTs,
+          (SELECT MAX(created_at) FROM "references" WHERE workspace_id = ${workspaceId}) AS refTs,
+          (SELECT MAX(updated_at) FROM api_endpoints WHERE workspace_id = ${workspaceId}) AS apiTs
+      `),
+    ]);
 
     const cutoffMs = Date.now() - 30_000;
     const activeMembers = membersRows
       .filter((m) => {
+        if (m.id === member.id) return true;
         const parsed = Date.parse(m.lastSeenAt);
         return !Number.isNaN(parsed) && parsed >= cutoffMs;
       })
@@ -116,13 +73,13 @@ export async function GET(
       }));
 
     const timestamps = [
-      latestTask[0]?.updatedAt ?? "",
-      latestComment[0]?.createdAt ?? "",
-      latestMilestone[0]?.updatedAt ?? "",
-      latestNode[0]?.updatedAt ?? "",
-      latestNote[0]?.updatedAt ?? "",
-      latestRef[0]?.createdAt ?? "",
-      latestApiEndpoint[0]?.updatedAt ?? "",
+      latestRow?.taskTs ?? "",
+      latestRow?.commentTs ?? "",
+      latestRow?.milestoneTs ?? "",
+      latestRow?.nodeTs ?? "",
+      latestRow?.noteTs ?? "",
+      latestRow?.refTs ?? "",
+      latestRow?.apiTs ?? "",
     ].filter(Boolean);
 
     let latestUpdateTimestamp = "";

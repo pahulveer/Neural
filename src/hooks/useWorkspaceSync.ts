@@ -14,6 +14,10 @@ export interface UseWorkspaceSyncOptions {
   paused?: boolean;
 }
 
+const BASE_POLL_MS = 10_000;
+const MAX_BACKOFF_MS = 60_000;
+const SLOW_THRESHOLD_MS = 5_000;
+
 export function useWorkspaceSync(
   workspaceId: string,
   options: UseWorkspaceSyncOptions = {}
@@ -37,64 +41,124 @@ export function useWorkspaceSync(
   }, [paused]);
 
   useEffect(() => {
+    if (paused) return;
+
     let cancelled = false;
+    let timerId: number | null = null;
+    let inFlight = false;
+    let backoffMultiplier = 1;
 
-    const poll = async () => {
-      if (document.visibilityState !== "visible" || pausedRef.current) return;
+    const clearTimer = () => {
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+        timerId = null;
+      }
+    };
 
+    const scheduleNext = () => {
+      clearTimer();
+      if (
+        cancelled ||
+        pausedRef.current ||
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
+      const delay = Math.min(
+        BASE_POLL_MS * backoffMultiplier,
+        MAX_BACKOFF_MS
+      );
+      timerId = window.setTimeout(() => {
+        void runPoll();
+      }, delay);
+    };
+
+    const runPoll = async () => {
+      if (
+        cancelled ||
+        pausedRef.current ||
+        document.visibilityState !== "visible" ||
+        inFlight
+      ) {
+        return;
+      }
+
+      inFlight = true;
       const controller = new AbortController();
       abortRef.current = controller;
+      const startedAt = performance.now();
+      let hadIssue = false;
 
       try {
         const res = await fetch(`/api/workspaces/${workspaceId}/sync`, {
           cache: "no-store",
           signal: controller.signal,
         });
-        if (!res.ok || cancelled || pausedRef.current) return;
-        const data = (await res.json()) as {
-          activeMembers: ActiveMemberPresence[];
-          latestUpdateTimestamp: string;
-        };
+        if (!res.ok) {
+          hadIssue = true;
+        } else if (!cancelled && !pausedRef.current) {
+          const data = (await res.json()) as {
+            activeMembers: ActiveMemberPresence[];
+            latestUpdateTimestamp: string;
+          };
 
-        if (cancelled || pausedRef.current) return;
-        setActiveMembers(data.activeMembers ?? []);
-        setLastSyncedAt(Date.now());
+          if (!cancelled && !pausedRef.current) {
+            setActiveMembers(data.activeMembers ?? []);
+            setLastSyncedAt(Date.now());
 
-        if (lastTimestampRef.current === null) {
-          lastTimestampRef.current = data.latestUpdateTimestamp;
-        } else if (
-          data.latestUpdateTimestamp &&
-          data.latestUpdateTimestamp !== lastTimestampRef.current
-        ) {
-          lastTimestampRef.current = data.latestUpdateTimestamp;
-          router.refresh();
+            if (lastTimestampRef.current === null) {
+              lastTimestampRef.current = data.latestUpdateTimestamp;
+            } else if (
+              data.latestUpdateTimestamp &&
+              data.latestUpdateTimestamp !== lastTimestampRef.current
+            ) {
+              lastTimestampRef.current = data.latestUpdateTimestamp;
+              router.refresh();
+            }
+          }
         }
       } catch {
-        // Ignore transient network errors or aborts during background sync
+        if (!controller.signal.aborted) {
+          hadIssue = true;
+        }
       } finally {
+        const elapsed = performance.now() - startedAt;
+        if (hadIssue || elapsed > SLOW_THRESHOLD_MS) {
+          backoffMultiplier = Math.min(backoffMultiplier * 2, 6);
+        } else {
+          backoffMultiplier = 1;
+        }
+        inFlight = false;
         if (abortRef.current === controller) {
           abortRef.current = null;
         }
+        scheduleNext();
       }
     };
 
-    poll();
-    const timer = window.setInterval(poll, 4000);
+    // Wait one full interval before the first poll on mount (SSR just rendered fresh data)
+    scheduleNext();
+
     const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        clearTimer();
+        return;
+      }
       if (document.visibilityState === "visible" && !pausedRef.current) {
-        poll();
+        clearTimer();
+        void runPoll();
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       cancelled = true;
+      clearTimer();
       abortRef.current?.abort();
       abortRef.current = null;
-      window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [workspaceId, router]);
+  }, [workspaceId, router, paused]);
 
   return { activeMembers, lastSyncedAt };
 }

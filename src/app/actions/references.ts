@@ -17,15 +17,56 @@ function nowStamp(): string {
 }
 
 const referenceSchema = z.object({
-  workspaceId: z.string().min(1),
-  title: z.string().trim().min(2, "Title is required").max(300),
-  authors: z.string().trim().min(1, "Authors are required").max(400),
-  year: z.coerce.number().int().min(1900).max(2100),
-  doi: z.string().trim().max(160).optional().default(""),
-  sourceUrl: z.string().trim().max(400).optional().default(""),
-  abstract: z.string().trim().max(4000).optional().default(""),
-  tags: z.array(z.string().trim().min(1).max(32)).max(12).default([]),
-  bibtex: z.string().trim().max(4000).optional().default(""),
+  workspaceId: z.string().min(1, "Workspace is required."),
+  title: z
+    .string()
+    .trim()
+    .min(2, "Title must be at least 2 characters.")
+    .max(300, "Title must be 300 characters or fewer."),
+  authors: z
+    .string()
+    .trim()
+    .min(1, "Authors are required.")
+    .max(400, "Authors must be 400 characters or fewer."),
+  year: z.coerce
+    .number()
+    .int("Year must be a whole number.")
+    .min(1900, "Year must be 1900 or later.")
+    .max(2100, "Year must be 2100 or earlier."),
+  doi: z
+    .string()
+    .trim()
+    .max(160, "DOI must be 160 characters or fewer.")
+    .optional()
+    .default(""),
+  sourceUrl: z
+    .string()
+    .trim()
+    .max(400, "Source URL must be 400 characters or fewer.")
+    .optional()
+    .default(""),
+  abstract: z
+    .string()
+    .trim()
+    .max(4000, "Abstract must be 4,000 characters or fewer.")
+    .optional()
+    .default(""),
+  tags: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1)
+        .max(32, "Each tag must be 32 characters or fewer.")
+    )
+    .max(12, "You can add up to 12 tags.")
+    .default([]),
+  bibtex: z
+    .string()
+    .trim()
+    .max(4000, "BibTeX must be 4,000 characters or fewer.")
+    .optional()
+    .default(""),
 });
 
 export async function createReference(

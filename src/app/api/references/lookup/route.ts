@@ -139,6 +139,34 @@ function decodeXmlEntities(input: string): string {
     .replace(/&#39;/g, "'");
 }
 
+function formatAuthorsForLimit(authors: string[], maxLen = 400): string {
+  const clean = authors.map((a) => a.trim()).filter(Boolean);
+  if (clean.length === 0) return "";
+
+  const full = clean.join(", ");
+  if (full.length <= maxLen) return full;
+
+  const suffix = ", et al.";
+  const budget = maxLen - suffix.length;
+  if (budget <= 0) return full.slice(0, maxLen);
+
+  const kept: string[] = [];
+  let currentLen = 0;
+
+  for (const author of clean) {
+    const addition = kept.length === 0 ? author.length : author.length + 2;
+    if (currentLen + addition > budget) break;
+    kept.push(author);
+    currentLen += addition;
+  }
+
+  if (kept.length === 0) {
+    return `${clean[0].slice(0, budget).trimEnd()}${suffix}`;
+  }
+
+  return `${kept.join(", ")}${suffix}`;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -412,10 +440,11 @@ export async function POST(req: NextRequest) {
 
         const title = decodeXmlEntities(stripTags(titleRaw));
         const abstract = decodeXmlEntities(stripTags(summaryRaw));
-        const authors = authorMatches
-          .map((m) => decodeXmlEntities(stripTags(m[1])))
-          .filter(Boolean)
-          .join(", ");
+        const authors = formatAuthorsForLimit(
+          authorMatches
+            .map((m) => decodeXmlEntities(stripTags(m[1])))
+            .filter(Boolean)
+        );
         const yearMatch = publishedRaw.match(/^(\d{4})/);
         const year = yearMatch ? Number.parseInt(yearMatch[1], 10) : new Date().getFullYear();
         const sourceUrl = `https://arxiv.org/abs/${arxivId}`;
@@ -499,13 +528,14 @@ export async function POST(req: NextRequest) {
         }
 
         const title = stripTags(msg.title?.[0] ?? "");
-        const authors = (msg.author ?? [])
-          .map((a) => {
-            if (a.family && a.given) return `${a.family}, ${a.given}`;
-            return a.name ?? a.family ?? "";
-          })
-          .filter(Boolean)
-          .join(", ");
+        const authors = formatAuthorsForLimit(
+          (msg.author ?? [])
+            .map((a) => {
+              if (a.family && a.given) return `${a.family}, ${a.given}`;
+              return a.name ?? a.family ?? "";
+            })
+            .filter(Boolean)
+        );
         const year =
           msg.published?.["date-parts"]?.[0]?.[0] ??
           msg["published-print"]?.["date-parts"]?.[0]?.[0] ??

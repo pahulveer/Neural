@@ -310,6 +310,7 @@ export function ApiLabClient({
         if (res.ok && res.endpoint) {
           setEndpoints((prev) => [res.endpoint!, ...prev]);
           setSelectedId(res.endpoint.id);
+          setResponse(null);
           pushToast({
             title: "Endpoint created",
             detail: `${method} ${res.endpoint.name}`,

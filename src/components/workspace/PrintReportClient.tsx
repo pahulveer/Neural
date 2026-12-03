@@ -10,6 +10,7 @@ import { ArrowLeft, CheckSquare, Printer, Square } from "lucide-react";
 import { NeoBadge } from "@/components/ui/NeoBadge";
 import { NeoButton } from "@/components/ui/NeoButton";
 import { formatApaCitation } from "@/lib/citations";
+import { pluralize } from "@/lib/utils";
 
 interface PrintReportClientProps {
   workspace: {
@@ -206,7 +207,7 @@ export function PrintReportClient({
             <h2 className="font-display text-lg font-bold text-ink">
               3. Lab Notes
             </h2>
-            <NeoBadge variant="inset">{notes.length} NOTES</NeoBadge>
+            <NeoBadge variant="inset">{pluralize(notes.length, "NOTE")}</NeoBadge>
           </div>
           {notes.length === 0 ? (
             <p className="font-mono text-xs text-ink-muted">
@@ -247,7 +248,7 @@ export function PrintReportClient({
             <h2 className="font-display text-lg font-bold text-ink">
               4. Bibliography
             </h2>
-            <NeoBadge variant="inset">{references.length} SOURCES</NeoBadge>
+            <NeoBadge variant="inset">{pluralize(references.length, "SOURCE")}</NeoBadge>
           </div>
           {references.length === 0 ? (
             <p className="font-mono text-xs text-ink-muted">

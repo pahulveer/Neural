@@ -419,6 +419,7 @@ export function CommandPaletteModal({
               setQuery(next);
               setResults(EMPTY_RESULTS);
               setActiveIndex(0);
+              setLoading(next.trim().length > 0);
             }}
             placeholder="Search tasks, notes, graph nodes, references, API endpoints, or commands..."
             className="pl-9 pr-16"
@@ -432,59 +433,68 @@ export function CommandPaletteModal({
         <div className="max-h-[55vh] overflow-y-auto space-y-4 pr-1">
           {sections.length === 0 ? (
             <div className="neo-inset p-6 text-center font-mono text-xs text-ink-muted">
-              No matching commands or workspace items found.
+              {loading
+                ? "Searching workspace…"
+                : "No matching commands or workspace items found."}
             </div>
           ) : (
-            sections.map((section) => (
-              <div key={section.title} className="space-y-1.5">
-                <div className="px-1 font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
-                  {section.title}
-                </div>
-                <div className="space-y-1">
-                  {section.items.map(({ row, index }) => {
-                    const isActive = index === clampedIndex;
-                    const Icon = row.Icon;
-                    return (
-                      <button
-                        key={row.key}
-                        ref={(el) => {
-                          itemRefs.current[index] = el;
-                        }}
-                        type="button"
-                        onClick={row.onSelect}
-                        onMouseEnter={() => setActiveIndex(index)}
-                        className={cn(
-                          "w-full px-3 py-2 rounded-[8px] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer",
-                          isActive
-                            ? "neo-pressed text-ink"
-                            : "hover:bg-inset/60 text-ink"
-                        )}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <Icon
-                            className="w-4 h-4 text-ink-muted shrink-0"
-                            strokeWidth={2}
-                          />
-                          <div className="min-w-0">
-                            <div className="font-sans text-sm font-medium text-ink truncate">
-                              {row.title}
-                            </div>
-                            {row.subtitle && (
-                              <div className="font-mono text-[11px] text-ink-muted truncate">
-                                {row.subtitle}
+            <>
+              {sections.map((section) => (
+                <div key={section.title} className="space-y-1.5">
+                  <div className="px-1 font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
+                    {section.title}
+                  </div>
+                  <div className="space-y-1">
+                    {section.items.map(({ row, index }) => {
+                      const isActive = index === clampedIndex;
+                      const Icon = row.Icon;
+                      return (
+                        <button
+                          key={row.key}
+                          ref={(el) => {
+                            itemRefs.current[index] = el;
+                          }}
+                          type="button"
+                          onClick={row.onSelect}
+                          onMouseEnter={() => setActiveIndex(index)}
+                          className={cn(
+                            "w-full px-3 py-2 rounded-[8px] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer",
+                            isActive
+                              ? "neo-pressed text-ink"
+                              : "hover:bg-inset/60 text-ink"
+                          )}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Icon
+                              className="w-4 h-4 text-ink-muted shrink-0"
+                              strokeWidth={2}
+                            />
+                            <div className="min-w-0">
+                              <div className="font-sans text-sm font-medium text-ink truncate">
+                                {row.title}
                               </div>
-                            )}
+                              {row.subtitle && (
+                                <div className="font-mono text-[11px] text-ink-muted truncate">
+                                  {row.subtitle}
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                        <NeoBadge variant="inset" className="shrink-0">
-                          {row.badge}
-                        </NeoBadge>
-                      </button>
-                    );
-                  })}
+                          <NeoBadge variant="inset" className="shrink-0">
+                            {row.badge}
+                          </NeoBadge>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))
+              ))}
+              {loading && (
+                <div className="px-2 py-1.5 font-mono text-[11px] text-ink-muted text-center">
+                  Searching workspace…
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>

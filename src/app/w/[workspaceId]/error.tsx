@@ -34,7 +34,7 @@ export default function WorkspaceError({
                 Unable to render workspace view
               </p>
               <p className="font-mono text-xs text-ink-muted break-words">
-                {error.message || "Please try again or return to your workspaces."}
+                An unexpected error occurred while loading this panel.
               </p>
             </div>
           </div>
