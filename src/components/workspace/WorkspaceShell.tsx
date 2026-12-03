@@ -13,8 +13,10 @@ import {
   Menu,
   Network,
   Plus,
+  Search,
   SlidersHorizontal,
   Users,
+  Webhook,
   X,
 } from "lucide-react";
 import { signOut } from "@/lib/auth-client";
@@ -25,6 +27,7 @@ import { NeoBadge } from "@/components/ui/NeoBadge";
 import { NeoAvatar } from "@/components/ui/NeoAvatar";
 import { NeoSwitch } from "@/components/ui/NeoSwitch";
 import { NeoModal } from "@/components/ui/NeoModal";
+import { CommandPaletteModal } from "@/components/layout/CommandPaletteModal";
 import { QuickCaptureModal } from "@/components/layout/QuickCaptureModal";
 import {
   TeamCollaborationClient,
@@ -77,6 +80,7 @@ export function WorkspaceShell({
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [teamModalOpen, setTeamModalOpen] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -126,7 +130,7 @@ export function WorkspaceShell({
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setCaptureOpen((prev) => !prev);
+        setPaletteOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -147,7 +151,8 @@ export function WorkspaceShell({
     { href: `${base}/graph`, label: "03 Neural Graph", icon: Network, exact: false },
     { href: `${base}/references`, label: "04 References", icon: BookOpen, exact: false },
     { href: `${base}/notes`, label: "05 Lab Notes", icon: FileText, exact: false },
-    { href: `${base}/team`, label: "06 Team", icon: Users, exact: false },
+    { href: `${base}/api-lab`, label: "06 API Lab", icon: Webhook, exact: false },
+    { href: `${base}/team`, label: "07 Team", icon: Users, exact: false },
   ];
 
   const handleSignOut = async () => {
@@ -415,13 +420,26 @@ export function WorkspaceShell({
               }
             />
 
+            {/* Global ⌘K Command Palette Trigger */}
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              title="Search & Commands (⌘K)"
+              className="neo-inset px-2.5 py-1.5 rounded-full flex items-center gap-1.5 text-xs text-ink-muted hover:text-ink transition-colors cursor-pointer"
+            >
+              <Search className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
+              <span className="hidden sm:inline font-mono text-[11px]">
+                ⌘K Search...
+              </span>
+            </button>
+
             {/* Primary + QUICK CAPTURE CTA */}
             {showQuickCapture && (
               <NeoButton
                 variant="primary"
                 size="sm"
                 onClick={() => setCaptureOpen(true)}
-                title="Quick Capture (⌘K)"
+                title="Quick Capture"
               >
                 <Plus className="w-3.5 h-3.5" strokeWidth={2} />
                 <span>Quick Capture</span>
@@ -444,6 +462,15 @@ export function WorkspaceShell({
           {children}
         </main>
       </div>
+
+      {/* Global Command Palette Modal */}
+      <CommandPaletteModal
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        workspaceId={workspace.id}
+        workspaceCode={workspace.code}
+        onOpenQuickCapture={() => setCaptureOpen(true)}
+      />
 
       {/* Quick Capture Modal */}
       <QuickCaptureModal

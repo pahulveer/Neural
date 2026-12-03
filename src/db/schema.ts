@@ -309,6 +309,35 @@ export const comments = sqliteTable("comments", {
     .default(sql`(CURRENT_TIMESTAMP)`),
 });
 
+export const apiEndpoints = sqliteTable("api_endpoints", {
+  id: text("id").primaryKey(),
+  workspaceId: text("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  method: text("method", {
+    enum: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+  })
+    .notNull()
+    .default("GET"),
+  url: text("url").notNull(),
+  headersJson: text("headers_json").notNull().default("[]"),
+  body: text("body").notNull().default(""),
+  linkedNodeId: text("linked_node_id").references(() => graphNodes.id, {
+    onDelete: "set null",
+  }),
+  createdBy: text("created_by").references(() => user.id, {
+    onDelete: "set null",
+  }),
+  createdAt: text("created_at")
+    .notNull()
+    .default(sql`(CURRENT_TIMESTAMP)`),
+  updatedAt: text("updated_at")
+    .notNull()
+    .default("2026-12-01 00:00:00")
+    .$defaultFn(() => new Date().toISOString().slice(0, 19).replace("T", " ")),
+});
+
 // ============================================================================
 // Drizzle Relations
 // ============================================================================
@@ -333,6 +362,7 @@ export const workspacesRelations = relations(workspaces, ({ one, many }) => ({
   graphNodes: many(graphNodes),
   graphEdges: many(graphEdges),
   comments: many(comments),
+  apiEndpoints: many(apiEndpoints),
 }));
 
 export const workspaceMembersRelations = relations(
@@ -439,6 +469,21 @@ export const commentsRelations = relations(comments, ({ one }) => ({
   }),
   author: one(user, {
     fields: [comments.authorUserId],
+    references: [user.id],
+  }),
+}));
+
+export const apiEndpointsRelations = relations(apiEndpoints, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [apiEndpoints.workspaceId],
+    references: [workspaces.id],
+  }),
+  linkedNode: one(graphNodes, {
+    fields: [apiEndpoints.linkedNodeId],
+    references: [graphNodes.id],
+  }),
+  creator: one(user, {
+    fields: [apiEndpoints.createdBy],
     references: [user.id],
   }),
 }));

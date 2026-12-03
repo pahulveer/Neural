@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  apiEndpoints,
   comments,
   graphNodes,
   milestones,
@@ -43,6 +44,7 @@ export async function GET(
       latestNode,
       latestNote,
       latestRef,
+      latestApiEndpoint,
     ] = await Promise.all([
         db
           .select({
@@ -92,6 +94,12 @@ export async function GET(
           .where(eq(references.workspaceId, workspaceId))
           .orderBy(desc(references.createdAt))
           .limit(1),
+        db
+          .select({ updatedAt: apiEndpoints.updatedAt })
+          .from(apiEndpoints)
+          .where(eq(apiEndpoints.workspaceId, workspaceId))
+          .orderBy(desc(apiEndpoints.updatedAt))
+          .limit(1),
       ]);
 
     const cutoffMs = Date.now() - 30_000;
@@ -114,6 +122,7 @@ export async function GET(
       latestNode[0]?.updatedAt ?? "",
       latestNote[0]?.updatedAt ?? "",
       latestRef[0]?.createdAt ?? "",
+      latestApiEndpoint[0]?.updatedAt ?? "",
     ].filter(Boolean);
 
     let latestUpdateTimestamp = "";
