@@ -1,206 +1,54 @@
-# NEURAL
+# NEURAL — AI-Powered R&D & Engineering Workspace
 
-**Research collaboration workspace for projects, Kanban workflows, knowledge graphs, citations, and math-enabled lab notes.**
+**NEURAL** unifies fragmented research and engineering workflows—task triage, architecture mapping, literature citations, Markdown/LaTeX lab notes, and live HTTP endpoint testing—into a single collaborative workspace backed by Turso/SQLite and the Google Gemini API. Teams can plan systems with an agentic AI Copilot, synthesize interactive node graphs from notes, extract Kanban tickets from experiments, and verify APIs behind a hardened proxy without context switching.
 
-[![Next.js](https://img.shields.io/badge/Next.js-16.4.6-22211F?style=flat-square&logo=nextdotjs&logoColor=FAF8F4)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19.3.0-22211F?style=flat-square&logo=react&logoColor=FAF8F4)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-%5E5-22211F?style=flat-square&logo=typescript&logoColor=FAF8F4)](https://www.typescriptlang.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3.3-22211F?style=flat-square&logo=tailwindcss&logoColor=FAF8F4)](https://tailwindcss.com/)
-[![Drizzle ORM](https://img.shields.io/badge/Drizzle_ORM-0.45.4-22211F?style=flat-square&logo=drizzle&logoColor=FAF8F4)](https://orm.drizzle.team/)
-[![Turso](https://img.shields.io/badge/Turso%2FlibSQL-0.18.0-22211F?style=flat-square&logo=turso&logoColor=FAF8F4)](https://turso.tech/)
-[![Better Auth](https://img.shields.io/badge/Better_Auth-1.7.29-22211F?style=flat-square)](https://www.better-auth.com/)
+**Live Demo:** [https://neural-dun.vercel.app](https://neural-dun.vercel.app)
 
 ---
 
-## Preview
+## Deep AI Integration (Google Gemini API)
 
-<!-- Drop screenshots or GIFs of the Workspace Dashboard, Kanban Board, and Neural Graph here -->
-<!--
-| Workspace Dashboard | Interactive Kanban Board | Neural Graph View |
-| :---: | :---: | :---: |
-| ![Dashboard](docs/preview-dashboard.png) | ![Kanban Board](docs/preview-board.png) | ![Neural Graph](docs/preview-graph.png) |
--->
+NEURAL uses the official **`@google/genai`** SDK (`^3.7.0`) targeting **`gemini-4-hydrogen`** by default (configurable via `GEMINI_MODEL`) inside [`src/app/api/workspaces/[workspaceId]/ai/route.ts`](src/app/api/workspaces/[workspaceId]/ai/route.ts), protected by membership/RBAC checks, Zod schemas, 45s abort timeouts, and a 15 req/min per-user rate limit.
 
-_Screenshots coming soon — add captures of the Workspace Dashboard (`/w/[workspaceId]`), Kanban Board (`/w/[workspaceId]/board`), and Neural Graph (`/w/[workspaceId]/graph`) above._
-
----
-
-## Overview & Design Philosophy
-
-**NEURAL** unifies academic and personal research workflows into a single, local-first-ready web workspace backed by SQLite/Turso. Teams and solo researchers can manage milestones, triage tasks on a Kanban board, map hypotheses and literature in a node graph, curate DOI/arXiv citations, and write LaTeX-enabled lab notes without switching tools.
-
-### Neo-Skeuomorphic UI System
-
-The interface is built on a custom **Neo-Skeuo UI Kit** defined in `src/app/globals.css` and `src/components/ui/`:
-
-- **Color Palette:**
-  - **Light Mode (Default):** Warm architectural paper (`#F3EFE7` canvas, `#FAF8F4` raised surface, `#EAE5DC` inset tracks, `#DFD9CE` pressed state) paired with charcoal ink (`#22211F`) and muted ink (`#6E6A63`).
-  - **Dark Mode:** Matte charcoal tactile (`#161618` canvas, `#1E1E21` raised surface, `#121214` inset tracks, `#27272B` pressed state) with warm off-white ink (`#EAE6DE`).
-- **Elevation Model:** Crisp `1.5px solid var(--ink)` borders combined with tactile bottom-lip shadows across four surface primitives: `.neo-base`, `.neo-raised` (Low, Medium, High), `.neo-inset`, and `.neo-pressed`.
-- **Typography:** `Balsamiq Sans` (`--font-sans`), `Architects Daughter` (`--font-display`), and `JetBrains Mono` (`--font-mono`) loaded via `next/font/google`, paired with `lucide-react` iconography.
-- **Themes & Accessibility:** Controlled via `data-theme="light" | "dark"` on `<html>`, includes a Calm Mode preference (respecting `prefers-reduced-motion`), and supports keyboard drag-and-drop navigation on the Kanban board.
+| AI Surface | Capability & Gemini Mechanism | Implementation Paths |
+| :--- | :--- | :--- |
+| **Agentic Workspace Copilot (`✦ Ask AI`)** | Native Gemini **Function Calling** (`create_task`, `create_graph_node`, `create_lab_note`, up to 6 tool calls/turn) grounded in live Turso workspace state (`tasks`, `notes`, `graphNodes`, `references`) with strict RBAC enforcement (`REVIEWER` stays read-only with tool declarations omitted). | [`src/app/api/workspaces/[workspaceId]/ai/route.ts`](src/app/api/workspaces/[workspaceId]/ai/route.ts) (`ask_workspace`), [`src/components/layout/AiCopilotModal.tsx`](src/components/layout/AiCopilotModal.tsx), [`src/components/workspace/WorkspaceShell.tsx`](src/components/workspace/WorkspaceShell.tsx) |
+| **AI Neural Graph Synthesizer (`03 Neural Graph`)** | **Structured JSON Outputs** (`responseMimeType: "application/json"`, Zod-validated) converting prompts or up to 20 recent Lab Notes into connected architecture nodes and labeled edges with topological tier layout, persisted atomically in a Drizzle transaction. | [`src/app/api/workspaces/[workspaceId]/ai/route.ts`](src/app/api/workspaces/[workspaceId]/ai/route.ts) (`generate_graph`), [`src/components/graph/NeuralGraphClient.tsx`](src/components/graph/NeuralGraphClient.tsx) |
+| **Lab Notes Intelligence (`05 Lab Notes`)** | One-click **structured task extraction** (`TASK`, `BUG`, `SPEC`, `FEATURE`) pushed directly to the Kanban board, plus **Obsidian-style Markdown restructuring** that preserves equations, `[[wikilinks]]`, `#tags`, and `@NR-` / `@ref-` mentions. | [`src/app/api/workspaces/[workspaceId]/ai/route.ts`](src/app/api/workspaces/[workspaceId]/ai/route.ts) (`extract_tasks`, `structure_note`), [`src/components/notes/LabNoteAiModal.tsx`](src/components/notes/LabNoteAiModal.tsx), [`src/components/notes/LabNotesClient.tsx`](src/components/notes/LabNotesClient.tsx) |
+| **API Lab Diagnostician (`06 API Lab`)** | Analyzes live HTTP status, latency, and response payloads via structured JSON output and generates pre-filled **Bug** tickets ready to send to the Kanban Task Board. | [`src/app/api/workspaces/[workspaceId]/ai/route.ts`](src/app/api/workspaces/[workspaceId]/ai/route.ts) (`analyze_api_response`), [`src/components/api-lab/ApiLabClient.tsx`](src/components/api-lab/ApiLabClient.tsx) |
 
 ---
 
-## Core Features
+## Workspace Modules (01–07 + Global Features)
 
-- **Workspace Hub & Multi-Project Support (`/projects`, `/w/[workspaceId]`)**
-  - Create multiple isolated research workspaces, view active memberships, accept or decline direct workspace invites, and switch between projects seamlessly.
-- **Workspace Dashboard (`/w/[workspaceId]`)**
-  - Displays project milestone progress, prioritized task queue, an embedded Neural Graph preview, and workspace-level lab discussion.
-- **Interactive Kanban Board (`/w/[workspaceId]/board`)**
-  - Powered by `@dnd-kit/core` and `@dnd-kit/sortable` with pointer and keyboard drag-and-drop across `backlog`, `in_progress`, `review`, and `done` columns.
-  - Optimistic UI state updates with automatic rollback on server error, slide-over task detail drawer with threaded comments, and a role-gated review workflow (`approve` / `request_changes`).
-- **Neural Graph View (`/w/[workspaceId]/graph`)**
-  - Built on `@xyflow/react` with custom Neo-Skeuomorphic nodes (`hypothesis`, `paper`, `dataset`, `task`), labeled directional edges, a node inspector panel, and persisted canvas coordinates (`posX`, `posY`).
-- **Smart Reference Vault (`/w/[workspaceId]/references`)**
-  - Server-side Crossref DOI and arXiv XML auto-lookup via `POST /api/references/lookup`, one-click BibTeX/APA/IEEE citation formatting and copy, tag filtering, and manual entry fallback.
-- **Lab Notes (`/w/[workspaceId]/notes`)**
-  - Split-pane Markdown editor and live preview rendered with `react-markdown`, `remark-math`, and `rehype-katex` for LaTeX equations.
-  - Supports auto-save and deep-linked `@NR-` task and `@ref-` reference mentions.
-- **Real-Time Collaboration & Invites (`/w/[workspaceId]/team`, `/join/[token]`)**
-  - Generate shareable invite links (with optional role selection) or send direct `@username` invites via `/api/users/search`.
-  - Live presence bar and periodic polling sync via `GET /api/workspaces/[workspaceId]/sync` and `useWorkspaceSync`.
-- **Exports & Settings (`/w/[workspaceId]/settings`, `/w/[workspaceId]/export/print`)**
-  - Export workspace summaries as Markdown (`GET /api/workspaces/[workspaceId]/export/markdown`), bibliographies as BibTeX (`GET /api/workspaces/[workspaceId]/export/bibtex`), or print-ready PDF reports (`/w/[workspaceId]/export/print`).
-  - Configure Light/Dark theme, Calm Mode, workspace metadata, and workspace deletion.
+| Module / Feature | What It Does | Key Files |
+| :--- | :--- | :--- |
+| **01 Dashboard** | Project overview with milestone progress, prioritized task queue, embedded Neural Graph preview, and workspace-level lab discussion. | [`src/app/w/[workspaceId]/page.tsx`](src/app/w/[workspaceId]/page.tsx), [`src/components/dashboard/NeuralGraphPreview.tsx`](src/components/dashboard/NeuralGraphPreview.tsx) |
+| **02 Task Board** | `@dnd-kit` drag-and-drop Kanban (`backlog`, `in_progress`, `review`, `done`) supporting engineering types (`task`, `bug`, `spec`, `feature`), `NR-XXX` codes, threaded comments, and role-gated `In Review → Approved` (`reviewTask`) gates. | [`src/components/board/KanbanBoardClient.tsx`](src/components/board/KanbanBoardClient.tsx), [`src/app/actions/tasks.ts`](src/app/actions/tasks.ts) |
+| **03 Neural Graph** | `@xyflow/react` node-edge canvas with 8 node types (`hypothesis`, `paper`, `dataset`, `task`, `service`, `api`, `spec`, `bug`), directional labeled edges, persisted coordinates, and AI graph synthesis. | [`src/components/graph/NeuralGraphClient.tsx`](src/components/graph/NeuralGraphClient.tsx), [`src/app/actions/graph.ts`](src/app/actions/graph.ts) |
+| **04 References** | Server-side Crossref DOI, arXiv XML, and GitHub repo/issue/PR metadata lookup with one-click BibTeX, APA, and IEEE citation formatting and tag filtering. | [`src/components/references/ReferencesVaultClient.tsx`](src/components/references/ReferencesVaultClient.tsx), [`src/app/api/references/lookup/route.ts`](src/app/api/references/lookup/route.ts), [`src/lib/citations.ts`](src/lib/citations.ts) |
+| **05 Lab Notes** | Split/edit/reading Markdown workspace with Obsidian-style `[[wikilinks]]`, backlinks, heading outline inspector, callouts (`> [!NOTE]`, `> [!TIP]`, `> [!WARNING]`, `> [!BUG]`), interactive `- [ ]` checklists, `/` slash templates, `#tags`, KaTeX math, `highlight.js` syntax highlighting, and `@NR-101` / `@ref-...` deep links. | [`src/components/notes/LabNotesClient.tsx`](src/components/notes/LabNotesClient.tsx), [`src/components/notes/ObsidianMarkdownPreview.tsx`](src/components/notes/ObsidianMarkdownPreview.tsx), [`src/lib/obsidian-markdown.ts`](src/lib/obsidian-markdown.ts) |
+| **06 API Lab** | Saved HTTP endpoint runner (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`) with graph-node linking, JSON response highlighting, hardened SSRF-safe server proxy, and Gemini response diagnostics. | [`src/components/api-lab/ApiLabClient.tsx`](src/components/api-lab/ApiLabClient.tsx), [`src/app/api/workspaces/[workspaceId]/api-lab/execute/route.ts`](src/app/api/workspaces/[workspaceId]/api-lab/execute/route.ts) |
+| **07 Team** | RBAC role management (`LEAD`, `DEVELOPER`, `RESEARCHER`, `REVIEWER`), shareable `/join/[token]` invite links, `@username` invites, and live collaborator presence polling. | [`src/components/workspace/TeamCollaborationClient.tsx`](src/components/workspace/TeamCollaborationClient.tsx), [`src/hooks/useWorkspaceSync.ts`](src/hooks/useWorkspaceSync.ts) |
+| **Global `⌘K` Command Palette** | Unified workspace search across tasks, lab notes, graph nodes, references, and API endpoints, plus fast navigation, Quick Capture, and theme switching. | [`src/components/layout/CommandPaletteModal.tsx`](src/components/layout/CommandPaletteModal.tsx), [`src/app/api/workspaces/[workspaceId]/search/route.ts`](src/app/api/workspaces/[workspaceId]/search/route.ts) |
+| **Dark/Light Neo-Skeuo UI** | Tactile Neo-Skeuomorphic design system (`1.5px` ink borders, raised/inset/pressed surfaces) with Light/Dark theme switching and Calm Mode (`prefers-reduced-motion`). | [`src/app/globals.css`](src/app/globals.css), [`src/components/providers/AppProvider.tsx`](src/components/providers/AppProvider.tsx) |
+| **Exports & Print Reports** | Download full workspace summaries as Markdown (`.md`), bibliographies as BibTeX (`.bib`), or formatted print/PDF reports. | [`src/app/api/workspaces/[workspaceId]/export/markdown/route.ts`](src/app/api/workspaces/[workspaceId]/export/markdown/route.ts), [`src/app/api/workspaces/[workspaceId]/export/bibtex/route.ts`](src/app/api/workspaces/[workspaceId]/export/bibtex/route.ts), [`src/app/w/[workspaceId]/export/print/page.tsx`](src/app/w/[workspaceId]/export/print/page.tsx) |
 
 ---
 
-## System Architecture
+## Security & Architecture Highlights
 
-```mermaid
-flowchart TB
-  subgraph Client["Next.js App Router (Client & Server Components)"]
-    UI["Pages & Neo-Skeuo UI<br/>(/projects, /w/[id], /board, /graph, /references, /notes, /team, /settings)"]
-    Sync["useWorkspaceSync Hook<br/>(Presence & Polling)"]
-  end
-
-  subgraph Server["Server Boundary"]
-    SA["Server Actions<br/>(workspace, tasks, graph, references, notes, quick-capture)"]
-    API["Route Handlers<br/>(/api/auth, /api/references/lookup, /api/users/search, /api/workspaces/[id]/sync & export)"]
-  end
-
-  subgraph Security["Auth, Validation & Authorization"]
-    BA["Better Auth<br/>(Session Cookies + Username Plugin)"]
-    ZOD["Zod Schemas<br/>(Input Validation)"]
-    RBAC["requireWorkspaceMember()<br/>(Membership & Role Guard)"]
-  end
-
-  subgraph Data["Persistence Layer"]
-    DRZ["Drizzle ORM<br/>(src/db/schema.ts)"]
-    DB[("SQLite (local.db) / Turso (libSQL)")]
-  end
-
-  UI --> SA
-  UI --> API
-  Sync --> API
-  SA --> ZOD
-  API --> ZOD
-  SA --> RBAC
-  API --> RBAC
-  RBAC --> BA
-  BA --> DRZ
-  RBAC --> DRZ
-  DRZ --> DB
-```
-
-### Role-Based Access Control (RBAC) Matrix
-
-Every workspace mutation and read endpoint enforces membership and role checks through `requireWorkspaceMember(workspaceId, allowedRoles)` in `src/lib/workspace-auth.ts`:
-
-| Capability | `LEAD` | `DEVELOPER` | `RESEARCHER` | `REVIEWER` |
-| :--- | :---: | :---: | :---: | :---: |
-| View workspace, board, graph, references, notes, exports | Yes | Yes | Yes | Yes |
-| Create / edit / drag tasks across columns | Yes | Yes | Yes | No |
-| Delete any task | Yes | Own tasks | Own tasks | No |
-| Approve or request changes on tasks (`reviewTask`) | Yes | No | No | Yes |
-| Add task & workspace comments | Yes | Yes | Yes | Yes |
-| Create / edit / delete graph nodes & edges | Yes | Yes | Yes | No |
-| Create / edit / delete references & lab notes | Yes | Yes | Yes | No |
-| Create / revoke invites & manage member roles | Yes | No | No | No |
-| Update workspace metadata or delete workspace | Yes | No | No | No |
-
----
-
-## Database Schema
-
-Defined in `src/db/schema.ts` using Drizzle ORM (`drizzle-orm/sqlite-core`):
-
-```mermaid
-erDiagram
-  user ||--o{ session : "has"
-  user ||--o{ account : "has"
-  user ||--o{ workspace_members : "joins"
-  user ||--o{ workspace_invites : "sends / receives"
-  user ||--o{ tasks : "assigned"
-  user ||--o{ comments : "authors"
-
-  workspaces ||--o{ workspace_members : "contains"
-  workspaces ||--o{ workspace_invites : "issues"
-  workspaces ||--o{ milestones : "tracks"
-  workspaces ||--o{ tasks : "owns"
-  workspaces ||--o{ graph_nodes : "contains"
-  workspaces ||--o{ graph_edges : "contains"
-  workspaces ||--o{ references : "stores"
-  workspaces ||--o{ notes : "stores"
-  workspaces ||--o{ comments : "hosts"
-
-  tasks ||--o{ comments : "has"
-  graph_nodes ||--o{ graph_edges : "source / target"
-```
-
-- **Auth Tables (Better Auth):** `user` (with `username` and `displayUsername`), `session`, `account`, `verification`.
-- **Workspace & Collaboration:** `workspaces`, `workspace_members` (unique `(workspaceId, userId)` + `role` + `lastSeenAt`), `workspace_invites` (link tokens & direct user invites with expiration).
-- **Research Modules:** `milestones`, `tasks` (`NR-XXX` code, status, priority, order), `graph_nodes` (`hypothesis | paper | dataset | task`, coordinates), `graph_edges`, `references` (DOI, URL, BibTeX, JSON tags), `notes`, `comments`.
-
----
-
-## Project Structure
-
-```text
-src/
-├── app/
-│   ├── actions/                # Server Actions (workspace, tasks, graph, references, notes, quick-capture)
-│   ├── api/
-│   │   ├── auth/[...all]/      # Better Auth catch-all route handler
-│   │   ├── references/lookup/  # Crossref DOI & arXiv XML metadata lookup
-│   │   ├── users/search/       # @username search for workspace invites
-│   │   └── workspaces/[workspaceId]/
-│   │       ├── export/         # Markdown (.md) and BibTeX (.bib) export endpoints
-│   │       └── sync/           # Workspace presence & change-timestamp polling endpoint
-│   ├── join/[token]/           # Shareable invite acceptance route
-│   ├── login/                  # Sign-in page (email or @username)
-│   ├── signup/                 # Registration page
-│   ├── projects/               # Workspace Hub (create/join/switch projects)
-│   ├── w/[workspaceId]/        # Scoped workspace routes (dashboard, board, graph, references, notes, team, settings, export/print)
-│   ├── globals.css             # Light/Dark CSS variables & Neo-Skeuo utility classes
-│   ├── layout.tsx              # Root layout, Google Fonts, AppProvider, AppShell
-│   └── page.tsx                # Authenticated root redirect to active workspace or /projects
-├── components/
-│   ├── board/                  # KanbanBoardClient, KanbanColumn, KanbanCard, TaskDetailDrawer
-│   ├── dashboard/              # NeuralGraphPreview
-│   ├── graph/                  # NeuralGraphClient, NeoGraphNode, NeoGraphEdge
-│   ├── layout/                 # AppShell, QuickCaptureModal
-│   ├── notes/                  # LabNotesClient (Markdown + KaTeX + @mentions)
-│   ├── projects/               # ProjectsHubClient, JoinInviteClient
-│   ├── providers/              # AppProvider (theme, calm mode, preferences)
-│   ├── references/             # ReferencesVaultClient
-│   ├── ui/                     # Neo-Skeuo primitives (NeoCard, NeoButton, NeoInput, NeoModal, NeoBadge, etc.)
-│   └── workspace/              # WorkspaceShell, TeamCollaborationClient, WorkspaceSettingsClient, PrintReportClient
-├── db/
-│   ├── index.ts                # @libsql/client + Drizzle instance
-│   ├── schema.ts               # SQLite table definitions & Drizzle relations
-│   └── seed.ts                 # Deterministic local development seed script
-├── hooks/
-│   └── useWorkspaceSync.ts     # Client polling hook for live presence & data sync
-└── lib/
-    ├── auth.ts                 # Better Auth server config (SQLite adapter, username & nextCookies plugins)
-    ├── auth-client.ts          # Better Auth React client
-    ├── citations.ts            # BibTeX, APA, and IEEE citation formatters
-    ├── utils.ts                # Classname & formatting helpers
-    └── workspace-auth.ts       # getCurrentUser, requireUser, requireWorkspaceMember
-```
+- **Four-Role Workspace RBAC ([`src/lib/workspace-auth.ts`](src/lib/workspace-auth.ts)):** Every Server Action and API route enforces membership and role authorization via `requireWorkspaceMember(workspaceId, allowedRoles)`:
+  - `LEAD`: Full workspace admin, invites/roles, mutations, AI tools, API Lab, and `reviewTask` approval.
+  - `DEVELOPER` & `RESEARCHER`: Create/edit tasks, graph nodes/edges, references, lab notes, API endpoints, and AI mutations (delete restricted to own tasks or `LEAD`).
+  - `REVIEWER`: Read-only on mutations, AI tool calls, and API Lab proxy execution; authorized alongside `LEAD` to approve or request changes on `review` tasks (`reviewTask` in [`src/app/actions/tasks.ts`](src/app/actions/tasks.ts)), and able to post comments.
+- **DNS-Pinned SSRF Protection via `undici` ([`src/app/api/workspaces/[workspaceId]/api-lab/execute/route.ts`](src/app/api/workspaces/[workspaceId]/api-lab/execute/route.ts)):**
+  - Enforces `http:`/`https:` only, blocks `localhost`, `.localhost`, `.local`, and private/loopback/link-local/CGNAT/ULA/IPv4-mapped IPv6 ranges.
+  - Resolves DNS once with `dns.lookup(..., { all: true, verbatim: true })`, validates every returned IP, and pins those exact addresses inside an `undici` `Agent` custom `lookup` to prevent DNS rebinding.
+  - Disables HTTP redirects (`redirect: "error"`), strips hop-by-hop headers (`host`, `cookie`, etc.), and enforces a 10,000 ms timeout and 512 KB streaming response limit.
+- **Per-User & Per-Workspace Rate Limiting ([`src/lib/rate-limit.ts`](src/lib/rate-limit.ts)):** `checkRateLimit` enforces 15 req/min per user on `/api/workspaces/[workspaceId]/ai` and 20 req/min per user + 60 req/min per workspace on `/api/workspaces/[workspaceId]/api-lab/execute`.
+- **Parameterized Drizzle Queries & Strict Validation:** Schema and queries ([`src/db/schema.ts`](src/db/schema.ts)) use parameterized Drizzle ORM expressions scoped by `workspaceId`, paired with `zod` input validation and `HttpOnly` session cookies managed by Better Auth ([`src/lib/auth.ts`](src/lib/auth.ts)).
+- **Structured Audit Logging:** API Lab executions emit structured JSON audit logs (`event: "api_lab_execute"`, `workspaceId`, `userId`, `method`, `hostname`, `status`, `durationMs`).
 
 ---
 
@@ -208,100 +56,47 @@ src/
 
 | Layer | Technology | Version (`package.json`) |
 | :--- | :--- | :--- |
-| Framework | Next.js (App Router), React, TypeScript | `16.4.6`, `19.3.0`, `^5` |
-| Styling & UI | Tailwind CSS, `@tailwindcss/turbopack`, Framer Motion, Lucide React, `clsx`, `tailwind-merge` | `4.3.3`, `^14.14.0`, `^1.85.0`, `^2.1.1`, `^3.7.3` |
-| DnD & Graph | `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities`, `@xyflow/react` | `^6.3.1`, `^10.0.0`, `^3.2.2`, `^13.0.3` |
-| Auth | Better Auth (`better-auth`) | `^1.7.29` |
-| Database & ORM | Drizzle ORM, `@libsql/client`, Drizzle Kit | `^0.45.4`, `^0.18.0`, `^0.31.11` |
-| Markdown & Math | `react-markdown`, `remark-math`, `rehype-katex`, `katex` | `^10.1.0`, `^6.0.0`, `^7.0.1`, `^0.19.1` |
-| Validation | Zod | `^4.6.7` |
+| **Framework & Language** | Next.js (App Router), React, TypeScript | `16.4.6`, `19.3.0`, `^5` |
+| **Styling & Animation** | Tailwind CSS (`@tailwindcss/turbopack`), Framer Motion, Lucide React | `4.3.3`, `^14.14.0`, `^1.85.0` |
+| **Database & ORM** | Drizzle ORM, Turso / libSQL (`@libsql/client`), Drizzle Kit | `^0.45.4`, `^0.18.0`, `^0.31.11` |
+| **Authentication** | Better Auth (`better-auth`) | `^1.7.29` |
+| **AI Integration** | Google GenAI SDK (`@google/genai`) | `^3.7.0` |
+| **Graph & Kanban** | `@xyflow/react`, `@dnd-kit/core`, `@dnd-kit/sortable` | `^13.0.3`, `^6.3.1`, `^10.0.0` |
+| **Markdown, Math & Code** | `react-markdown`, KaTeX (`katex`, `remark-math`, `rehype-katex`), Highlight.js (`highlight.js`, `rehype-highlight`) | `^10.1.0`, `^0.19.1`, `^11.12.0` |
+| **HTTP Proxy & Validation** | Undici (`undici`), Zod (`zod`) | `^8.14.0`, `^4.6.7` |
+| **Hosting** | Vercel (`preferredRegion = "bom1"`) | — |
 
 ---
 
-## Getting Started (Local Development)
+## Quick Start & Environment Variables
 
-### Prerequisites
+### 1. Environment Configuration
 
-- **Node.js** 20+ and **npm**
+Create `.env.local` in the project root:
 
-### Setup
+```env
+# Database: Local SQLite ("file:local.db") or Remote Turso ("libsql://<db>-<org>.turso.io")
+DATABASE_URL="file:local.db"
+DATABASE_AUTH_TOKEN="your-turso-token"
 
-1. **Clone the repository and install dependencies:**
+# Better Auth
+BETTER_AUTH_SECRET="your-32-char-random-auth-secret"
+BETTER_AUTH_URL="http://localhost:3000"
 
-   ```bash
-   git clone <your-repo-url>
-   cd Neural
-   npm install
-   ```
+# Google Gemini API
+GEMINI_API_KEY="your-gemini-api-key"
+# Optional: defaults to gemini-4-hydrogen
+GEMINI_MODEL="gemini-4-hydrogen"
+```
 
-2. **Configure environment variables:**
+> **Note:** Leave `DATABASE_AUTH_TOKEN=""` when running against local SQLite (`file:local.db`).
 
-   ```bash
-   cp .env.example .env.local
-   ```
+### 2. Install, Push Schema, and Run
 
-   Update `BETTER_AUTH_SECRET` in `.env.local` with a random 32+ character string (e.g., `openssl rand -base64 32`).
+```bash
+npm install
+npx drizzle-kit push
+npm run dev
+```
 
-3. **Push the Drizzle schema to local SQLite (`file:local.db`):**
-
-   ```bash
-   npm run db:push
-   ```
-
-4. **(Optional) Seed sample research data:**
-
-   ```bash
-   npm run db:seed
-   ```
-
-5. **Start the development server:**
-
-   ```bash
-   npm run dev
-   ```
-
-   Open [http://localhost:3000](http://localhost:3000).
-
-### Environment Variables
-
-| Variable | Required | Description |
-| :--- | :---: | :--- |
-| `DATABASE_URL` | Yes | SQLite file URL for local dev (`file:local.db`) or Turso libSQL URL (`libsql://<db>-<org>.turso.io`). |
-| `DATABASE_AUTH_TOKEN` | Prod only | Turso database authentication token. Leave empty for local `file:local.db`. |
-| `BETTER_AUTH_SECRET` | Yes | 32+ character random secret used by Better Auth to sign session tokens. |
-| `BETTER_AUTH_URL` | Yes | Canonical base URL of the app (`http://localhost:3000` locally, `https://your-app.vercel.app` in production). |
-
-### Available Scripts
-
-| Script | Command | Description |
-| :--- | :--- | :--- |
-| `dev` | `next dev` | Starts the Next.js development server. |
-| `build` | `next build` | Creates an optimized production build. |
-| `start` | `next start` | Runs the compiled production server. |
-| `lint` | `eslint` | Runs ESLint across the codebase. |
-| `db:push` | `drizzle-kit push` | Pushes `src/db/schema.ts` changes to the configured database. |
-| `db:seed` | `tsx src/db/seed.ts` | Populates the database with sample workspaces, tasks, graph nodes, references, and notes. |
-
----
-
-## Deployment (Turso + Vercel)
-
-1. **Create a Turso Database:**
-   - Install the Turso CLI, create a database (`turso db create neural`), and generate an auth token (`turso db tokens create neural`).
-2. **Push the Schema Remotely:**
-   - Set `DATABASE_URL` (`libsql://...`) and `DATABASE_AUTH_TOKEN` in your local shell or `.env`, then run `npm run db:push`.
-3. **Configure Vercel Environment Variables:**
-   - In your Vercel project settings, add `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL`.
-4. **Set Canonical Auth URL:**
-   - Ensure `BETTER_AUTH_URL` matches your production domain (e.g., `https://your-app.vercel.app`) so Better Auth sets and validates session cookies correctly (`src/lib/auth.ts` also trusts `VERCEL_URL`, `VERCEL_PROJECT_PRODUCTION_URL`, and `https://*.vercel.app`).
-
----
-
-## Security & Engineering Highlights
-
-- **HttpOnly Session Management:** Better Auth (`better-auth` with `nextCookies()`) manages authentication and `HttpOnly` session cookies backed by Drizzle SQLite tables.
-- **Centralized Workspace Authorization:** All Server Actions and workspace API routes call `requireWorkspaceMember(workspaceId, allowedRoles)` to verify authentication, workspace existence, membership, and RBAC permissions.
-- **Strict Input Validation:** Every mutation and API lookup route validates payloads with `zod` schemas before touching the database.
-- **Cross-Workspace Isolation:** Queries and updates scope records by both entity `id` and `workspaceId` to prevent cross-tenant access or modification.
-- **Sanitized Markdown Rendering:** Lab notes render through `react-markdown` with `remark-math` and `rehype-katex` without enabling raw HTML injection.
-- **Keyboard Accessibility:** The Kanban board integrates `@dnd-kit` `KeyboardSensor` alongside `PointerSensor` so cards can be reordered and moved across columns without a mouse.
+Open [http://localhost:3000](http://localhost:3000) to sign up, create a workspace, or accept an invite link.
