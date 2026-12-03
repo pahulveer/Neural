@@ -309,6 +309,41 @@ export const comments = sqliteTable("comments", {
     .default(sql`(CURRENT_TIMESTAMP)`),
 });
 
+export const workspaceFiles = sqliteTable(
+  "workspace_files",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    path: text("path").notNull(),
+    language: text("language", {
+      enum: [
+        "typescript",
+        "javascript",
+        "python",
+        "html",
+        "css",
+        "json",
+        "markdown",
+      ],
+    }).notNull(),
+    content: text("content").notNull().default(""),
+    updatedBy: text("updated_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(CURRENT_TIMESTAMP)`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`(CURRENT_TIMESTAMP)`),
+  },
+  (table) => [
+    uniqueIndex("workspace_files_ws_path_idx").on(table.workspaceId, table.path),
+  ]
+);
+
 // ============================================================================
 // Drizzle Relations
 // ============================================================================
@@ -333,6 +368,7 @@ export const workspacesRelations = relations(workspaces, ({ one, many }) => ({
   graphNodes: many(graphNodes),
   graphEdges: many(graphEdges),
   comments: many(comments),
+  files: many(workspaceFiles),
 }));
 
 export const workspaceMembersRelations = relations(
@@ -439,6 +475,17 @@ export const commentsRelations = relations(comments, ({ one }) => ({
   }),
   author: one(user, {
     fields: [comments.authorUserId],
+    references: [user.id],
+  }),
+}));
+
+export const workspaceFilesRelations = relations(workspaceFiles, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [workspaceFiles.workspaceId],
+    references: [workspaces.id],
+  }),
+  editor: one(user, {
+    fields: [workspaceFiles.updatedBy],
     references: [user.id],
   }),
 }));
