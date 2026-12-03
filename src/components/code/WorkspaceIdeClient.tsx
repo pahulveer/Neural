@@ -15,6 +15,7 @@ import {
   FolderOpen,
   Globe,
   Loader2,
+  Monitor,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
@@ -31,10 +32,12 @@ import {
   renameWorkspaceFile,
   seedStarterTemplate,
   updateWorkspaceFile,
-  WORKSPACE_FILE_LANGUAGES,
-  type WorkspaceFileLanguage,
   type WorkspaceFileRecord,
 } from "@/app/actions/code";
+import {
+  WORKSPACE_FILE_LANGUAGES,
+  type WorkspaceFileLanguage,
+} from "@/lib/code-languages";
 import { NeoMonacoEditor } from "@/components/code/NeoMonacoEditor";
 import { NeoBadge } from "@/components/ui/NeoBadge";
 import { NeoButton } from "@/components/ui/NeoButton";
@@ -137,13 +140,17 @@ export function WorkspaceIdeClient({
   canEdit,
 }: WorkspaceIdeClientProps) {
   const { pushToast } = useToast();
+  const safeInitialFiles = useMemo(
+    () => (Array.isArray(initialFiles) ? initialFiles : []),
+    [initialFiles]
+  );
 
-  const [files, setFiles] = useState<WorkspaceFileRecord[]>(initialFiles);
+  const [files, setFiles] = useState<WorkspaceFileRecord[]>(safeInitialFiles);
   const [openTabIds, setOpenTabIds] = useState<string[]>(() =>
-    initialFiles.length > 0 ? [initialFiles[0].id] : []
+    safeInitialFiles.length > 0 ? [safeInitialFiles[0].id] : []
   );
   const [activeFileId, setActiveFileId] = useState<string | null>(() =>
-    initialFiles.length > 0 ? initialFiles[0].id : null
+    safeInitialFiles.length > 0 ? safeInitialFiles[0].id : null
   );
 
   // Track dirty file IDs so background sync refreshes never clobber unsaved edits
@@ -160,11 +167,12 @@ export function WorkspaceIdeClient({
   // Merge incoming server refreshes without overwriting unsaved local edits
   useEffect(() => {
     setFiles((prev) => {
-      const prevMap = new Map(prev.map((f) => [f.id, f]));
+      const safePrev = Array.isArray(prev) ? prev : [];
+      const prevMap = new Map(safePrev.map((f) => [f.id, f]));
       const nextList: WorkspaceFileRecord[] = [];
       const seen = new Set<string>();
 
-      for (const remote of initialFiles) {
+      for (const remote of safeInitialFiles) {
         seen.add(remote.id);
         const local = prevMap.get(remote.id);
         if (!local) {
@@ -179,7 +187,7 @@ export function WorkspaceIdeClient({
       }
 
       // Preserve any dirty local file not yet reflected in initialFiles
-      for (const local of prev) {
+      for (const local of safePrev) {
         if (!seen.has(local.id) && dirtyIdsRef.current.has(local.id)) {
           nextList.push(local);
         }
@@ -187,7 +195,7 @@ export function WorkspaceIdeClient({
 
       return nextList.sort((a, b) => a.path.localeCompare(b.path));
     });
-  }, [initialFiles]);
+  }, [safeInitialFiles]);
 
   // UI state
   const [treeCollapsed, setTreeCollapsed] = useState(false);
@@ -247,8 +255,10 @@ export function WorkspaceIdeClient({
   }, [activeFile, savingIds, dirtyIds]);
 
   const openFiles = useMemo(() => {
-    const map = new Map(files.map((f) => [f.id, f]));
-    const resolved = openTabIds
+    const safeFiles = Array.isArray(files) ? files : [];
+    const safeTabIds = Array.isArray(openTabIds) ? openTabIds : [];
+    const map = new Map(safeFiles.map((f) => [f.id, f]));
+    const resolved = safeTabIds
       .map((id) => map.get(id))
       .filter((f): f is WorkspaceFileRecord => Boolean(f));
     if (resolved.length === 0 && activeFile) {
@@ -256,6 +266,11 @@ export function WorkspaceIdeClient({
     }
     return resolved;
   }, [files, openTabIds, activeFile]);
+
+  const hasWebFiles = useMemo(
+    () => (Array.isArray(files) ? files : []).some((f) => f.language !== "python"),
+    [files]
+  );
 
   // Group files by folder for the left file tree
   const groupedTree = useMemo(() => {
@@ -324,7 +339,7 @@ export function WorkspaceIdeClient({
         }
         if (res.updatedAt) {
           setFiles((prev) =>
-            prev.map((f) =>
+            (Array.isArray(prev) ? prev : []).map((f) =>
               f.id === fileId ? { ...f, updatedAt: res.updatedAt! } : f
             )
           );
@@ -353,7 +368,9 @@ export function WorkspaceIdeClient({
       dirtyIdsRef.current.add(targetId);
       setDirtyIds((prev) => new Set(prev).add(targetId));
       setFiles((prev) =>
-        prev.map((f) => (f.id === targetId ? { ...f, content: nextContent } : f))
+        (Array.isArray(prev) ? prev : []).map((f) =>
+          f.id === targetId ? { ...f, content: nextContent } : f
+        )
       );
 
       if (saveTimerRef.current !== null) {
@@ -453,7 +470,7 @@ export function WorkspaceIdeClient({
 
     const updated = res.data;
     setFiles((prev) =>
-      prev
+      (Array.isArray(prev) ? prev : [])
         .map((f) => (f.id === updated.id ? updated : f))
         .sort((a, b) => a.path.localeCompare(b.path))
     );
@@ -762,9 +779,10 @@ export function WorkspaceIdeClient({
                   )}
                 </div>
               ) : (
-                groupedTree.map(([folder, folderFiles]) => {
+                (Array.isArray(groupedTree) ? groupedTree : []).map(([folder, folderFiles]) => {
                   const isFolderCollapsed =
                     folder !== "" && collapsedFolders.has(folder);
+                  const safeFolderFiles = Array.isArray(folderFiles) ? folderFiles : [];
 
                   return (
                     <div key={folder || "__root__"} className="space-y-0.5">
@@ -797,7 +815,7 @@ export function WorkspaceIdeClient({
                       )}
 
                       {!isFolderCollapsed &&
-                        folderFiles.map((file) => {
+                        safeFolderFiles.map((file) => {
                           const baseName = file.path.includes("/")
                             ? file.path.slice(file.path.lastIndexOf("/") + 1)
                             : file.path;
@@ -944,7 +962,7 @@ export function WorkspaceIdeClient({
             <>
               {/* Open File Tabs */}
               <div className="border-b border-hairline bg-inset/50 px-2 pt-1.5 flex items-center gap-1 overflow-x-auto shrink-0">
-                {openFiles.map((tab) => {
+                {(Array.isArray(openFiles) ? openFiles : []).map((tab) => {
                   const isTabActive = activeFile?.id === tab.id;
                   const isTabDirty = dirtyIds.has(tab.id);
                   const tabName = tab.path.includes("/")
@@ -1086,7 +1104,21 @@ export function WorkspaceIdeClient({
         {effectiveRunnerMode !== "hide" && (
           <aside className="neo-base w-full lg:w-[380px] xl:w-[420px] shrink-0 flex flex-col p-3 gap-2.5 min-h-[280px]">
             {effectiveRunnerMode === "web" ? (
-              <SandpackRunner files={files} />
+              files.length === 0 || !hasWebFiles ? (
+                <div className="neo-inset flex-1 flex flex-col items-center justify-center p-6 text-center">
+                  <Monitor className="w-7 h-7 text-ink-muted mb-2" strokeWidth={2} />
+                  <p className="font-sans text-sm font-semibold text-ink">
+                    No web files in workspace
+                  </p>
+                  <p className="font-mono text-xs text-ink-muted mt-1 max-w-[260px]">
+                    Add an <code className="text-ink">App.tsx</code>,{" "}
+                    <code className="text-ink">index.html</code>, or{" "}
+                    <code className="text-ink">styles.css</code> file to preview it live.
+                  </p>
+                </div>
+              ) : (
+                <SandpackRunner files={files} />
+              )
             ) : (
               <div className="flex-1 min-h-0 flex flex-col gap-2.5">
                 <div className="flex items-center justify-between gap-2 shrink-0">
@@ -1136,7 +1168,7 @@ export function WorkspaceIdeClient({
                       <code>.py</code> file in WebAssembly (Pyodide).
                     </p>
                   ) : (
-                    pyLogs.map((entry) => (
+                    (Array.isArray(pyLogs) ? pyLogs : []).map((entry) => (
                       <pre
                         key={entry.id}
                         className={cn(
@@ -1207,7 +1239,10 @@ export function WorkspaceIdeClient({
                 setNewFileLangManual(true);
               }}
             >
-              {WORKSPACE_FILE_LANGUAGES.map((lang) => (
+              {(Array.isArray(WORKSPACE_FILE_LANGUAGES)
+                ? WORKSPACE_FILE_LANGUAGES
+                : []
+              ).map((lang) => (
                 <option key={lang} value={lang}>
                   {lang}
                 </option>

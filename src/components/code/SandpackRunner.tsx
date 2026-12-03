@@ -19,8 +19,13 @@ export function SandpackRunner({ files }: SandpackRunnerProps) {
   const { theme } = useAppPreferences();
   const [showConsole, setShowConsole] = useState(false);
 
+  const safeFiles = useMemo(
+    () => (Array.isArray(files) ? files : []),
+    [files]
+  );
+
   const { template, sandpackFiles, hasWebFiles } = useMemo(() => {
-    const webFiles = files.filter((f) => f.language !== "python");
+    const webFiles = safeFiles.filter((f) => f.language !== "python");
     if (webFiles.length === 0) {
       return {
         template: "react-ts" as const,
@@ -73,9 +78,9 @@ export function SandpackRunner({ files }: SandpackRunnerProps) {
       sandpackFiles: mapped,
       hasWebFiles: true,
     };
-  }, [files]);
+  }, [safeFiles]);
 
-  if (!hasWebFiles) {
+  if (safeFiles.length === 0 || !hasWebFiles) {
     return (
       <div className="neo-inset flex-1 flex flex-col items-center justify-center p-6 text-center">
         <Monitor className="w-7 h-7 text-ink-muted mb-2" strokeWidth={2} />

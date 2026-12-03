@@ -7,21 +7,15 @@ import { db } from "@/db";
 import { workspaceFiles } from "@/db/schema";
 import { createId } from "@/lib/utils";
 import {
+  WORKSPACE_FILE_LANGUAGES,
+  type WorkspaceFileLanguage,
+} from "@/lib/code-languages";
+import {
   mapWorkspaceAuthError,
   requireWorkspaceMember,
 } from "@/lib/workspace-auth";
 
-export const WORKSPACE_FILE_LANGUAGES = [
-  "typescript",
-  "javascript",
-  "python",
-  "html",
-  "css",
-  "json",
-  "markdown",
-] as const;
-
-export type WorkspaceFileLanguage = (typeof WORKSPACE_FILE_LANGUAGES)[number];
+export type { WorkspaceFileLanguage };
 
 export interface WorkspaceFileRecord {
   id: string;
