@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpen,
   ChevronsUpDown,
-  Code2,
   FileText,
   KanbanSquare,
   LayoutDashboard,
@@ -148,8 +147,7 @@ export function WorkspaceShell({
     { href: `${base}/graph`, label: "03 Neural Graph", icon: Network, exact: false },
     { href: `${base}/references`, label: "04 References", icon: BookOpen, exact: false },
     { href: `${base}/notes`, label: "05 Lab Notes", icon: FileText, exact: false },
-    { href: `${base}/code`, label: "06 Code IDE", icon: Code2, exact: false },
-    { href: `${base}/team`, label: "07 Team", icon: Users, exact: false },
+    { href: `${base}/team`, label: "06 Team", icon: Users, exact: false },
   ];
 
   const handleSignOut = async () => {

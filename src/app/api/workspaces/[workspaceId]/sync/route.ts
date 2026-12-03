@@ -9,7 +9,6 @@ import {
   references,
   tasks,
   user,
-  workspaceFiles,
   workspaceMembers,
 } from "@/db/schema";
 import { requireWorkspaceMember } from "@/lib/workspace-auth";
@@ -44,7 +43,6 @@ export async function GET(
       latestNode,
       latestNote,
       latestRef,
-      latestFile,
     ] = await Promise.all([
         db
           .select({
@@ -94,12 +92,6 @@ export async function GET(
           .where(eq(references.workspaceId, workspaceId))
           .orderBy(desc(references.createdAt))
           .limit(1),
-        db
-          .select({ updatedAt: workspaceFiles.updatedAt })
-          .from(workspaceFiles)
-          .where(eq(workspaceFiles.workspaceId, workspaceId))
-          .orderBy(desc(workspaceFiles.updatedAt))
-          .limit(1),
       ]);
 
     const cutoffMs = Date.now() - 30_000;
@@ -122,7 +114,6 @@ export async function GET(
       latestNode[0]?.updatedAt ?? "",
       latestNote[0]?.updatedAt ?? "",
       latestRef[0]?.createdAt ?? "",
-      latestFile[0]?.updatedAt ?? "",
     ].filter(Boolean);
 
     let latestUpdateTimestamp = "";
