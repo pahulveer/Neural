@@ -26,6 +26,92 @@ function extractArxivId(raw: string): string | null {
   return null;
 }
 
+function extractGithubTarget(raw: string):
+  | { owner: string; repo: string; kind: "repo" }
+  | { owner: string; repo: string; kind: "pull" | "issues"; num: string }
+  | null {
+  const trimmed = raw.trim();
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  if (url.hostname.toLowerCase() !== "github.com") return null;
+  if (url.port !== "" || url.username !== "" || url.password !== "") {
+    return null;
+  }
+
+  const segments = url.pathname.split("/").filter(Boolean);
+  const validSegment = /^[a-zA-Z0-9._-]+$/;
+
+  if (segments.length === 2) {
+    const owner = segments[0];
+    const repo = segments[1].replace(/\.git$/i, "");
+    if (
+      !validSegment.test(owner) ||
+      !validSegment.test(repo) ||
+      owner === "." ||
+      owner === ".." ||
+      repo === "." ||
+      repo === ".."
+    ) {
+      return null;
+    }
+    return { owner, repo, kind: "repo" };
+  }
+
+  if (
+    segments.length === 4 &&
+    (segments[2] === "pull" || segments[2] === "issues") &&
+    /^\d+$/.test(segments[3])
+  ) {
+    const owner = segments[0];
+    const repo = segments[1].replace(/\.git$/i, "");
+    if (
+      !validSegment.test(owner) ||
+      !validSegment.test(repo) ||
+      owner === "." ||
+      owner === ".." ||
+      repo === "." ||
+      repo === ".."
+    ) {
+      return null;
+    }
+    return { owner, repo, kind: segments[2], num: segments[3] };
+  }
+
+  return null;
+}
+
+function buildGithubCiteKey(owner: string, repo: string, year: number): string {
+  const cleanOwner = owner.toLowerCase().replace(/[^a-z0-9]/g, "") || "github";
+  const cleanRepo = repo.toLowerCase().replace(/[^a-z0-9]/g, "") || "repo";
+  return `${cleanOwner}${year}${cleanRepo}`;
+}
+
+function buildGithubBibtex(params: {
+  owner: string;
+  repo: string;
+  title: string;
+  authors: string;
+  year: number;
+  url: string;
+}): string {
+  const key = buildGithubCiteKey(params.owner, params.repo, params.year);
+  return [
+    `@misc{${key},`,
+    `  title={${params.title}},`,
+    `  author={${params.authors}},`,
+    `  year={${params.year}},`,
+    `  howpublished={\\url{${params.url}}},`,
+    `  url={${params.url}},`,
+    `}`,
+  ].join("\n");
+}
+
 function extractDoi(raw: string): string | null {
   const trimmed = raw.trim();
   const urlMatch = trimmed.match(/doi\.org\/(10\.\d{4,9}\/[-._;()/:A-Z0-9]+)/i);
@@ -77,8 +163,220 @@ export async function POST(req: NextRequest) {
     }
 
     const query = parsed.data.query;
+    const githubTarget = extractGithubTarget(query);
     const arxivId = extractArxivId(query);
     const doi = extractDoi(query);
+
+    if (githubTarget) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      const headers: Record<string, string> = {
+        Accept: "application/vnd.github+json",
+        "User-Agent": "NEURAL-Research-Workspace",
+      };
+      if (process.env.GITHUB_TOKEN) {
+        headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+      }
+
+      const repoEndpoint = `https://api.github.com/repos/${encodeURIComponent(
+        githubTarget.owner
+      )}/${encodeURIComponent(githubTarget.repo)}`;
+
+      try {
+        if (githubTarget.kind === "repo") {
+          const res = await fetch(repoEndpoint, {
+            signal: controller.signal,
+            headers,
+            cache: "no-store",
+          });
+          clearTimeout(timer);
+
+          if (res.status === 403 || res.status === 429) {
+            return NextResponse.json(
+              {
+                error:
+                  "GitHub API rate limit reached. Falling back to manual entry.",
+              },
+              { status: 429 }
+            );
+          }
+          if (!res.ok) {
+            return NextResponse.json(
+              {
+                error:
+                  "GitHub repository not found. Please enter details manually.",
+              },
+              { status: res.status === 404 ? 404 : 502 }
+            );
+          }
+
+          const repoJson = (await res.json()) as {
+            full_name?: string;
+            description?: string | null;
+            html_url?: string;
+            language?: string | null;
+            stargazers_count?: number;
+            topics?: string[];
+            created_at?: string;
+            updated_at?: string;
+            owner?: { login?: string };
+          };
+
+          const title =
+            repoJson.full_name ?? `${githubTarget.owner}/${githubTarget.repo}`;
+          const authors = repoJson.owner?.login ?? githubTarget.owner;
+          const dateStr = repoJson.created_at ?? repoJson.updated_at ?? "";
+          const yearMatch = dateStr.match(/^(\d{4})/);
+          const year = yearMatch
+            ? Number.parseInt(yearMatch[1], 10)
+            : new Date().getFullYear();
+          const sourceUrl =
+            repoJson.html_url ??
+            `https://github.com/${githubTarget.owner}/${githubTarget.repo}`;
+          const stats = [
+            repoJson.language ?? null,
+            typeof repoJson.stargazers_count === "number"
+              ? `${repoJson.stargazers_count.toLocaleString("en-US")} stars`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          const abstract = [repoJson.description?.trim() ?? "", stats]
+            .filter(Boolean)
+            .join(" — ");
+          const tags = Array.from(
+            new Set(
+              [repoJson.language, ...(repoJson.topics ?? [])].filter(
+                (t): t is string => Boolean(t && t.trim())
+              )
+            )
+          ).slice(0, 12);
+
+          const bibtex = buildGithubBibtex({
+            owner: githubTarget.owner,
+            repo: githubTarget.repo,
+            title,
+            authors,
+            year,
+            url: sourceUrl,
+          });
+
+          return NextResponse.json({
+            title,
+            authors,
+            year,
+            doi: "",
+            sourceUrl,
+            abstract,
+            tags,
+            bibtex,
+          });
+        }
+
+        const itemEndpoint =
+          githubTarget.kind === "pull"
+            ? `${repoEndpoint}/pulls/${githubTarget.num}`
+            : `${repoEndpoint}/issues/${githubTarget.num}`;
+
+        const [itemRes, repoRes] = await Promise.all([
+          fetch(itemEndpoint, {
+            signal: controller.signal,
+            headers,
+            cache: "no-store",
+          }),
+          fetch(repoEndpoint, {
+            signal: controller.signal,
+            headers,
+            cache: "no-store",
+          }).catch(() => null),
+        ]);
+        clearTimeout(timer);
+
+        if (itemRes.status === 403 || itemRes.status === 429) {
+          return NextResponse.json(
+            {
+              error:
+                "GitHub API rate limit reached. Falling back to manual entry.",
+            },
+            { status: 429 }
+          );
+        }
+        if (!itemRes.ok) {
+          return NextResponse.json(
+            {
+              error:
+                "GitHub issue/PR not found. Please enter details manually.",
+            },
+            { status: itemRes.status === 404 ? 404 : 502 }
+          );
+        }
+
+        const itemJson = (await itemRes.json()) as {
+          title?: string;
+          number?: number;
+          body?: string | null;
+          html_url?: string;
+          created_at?: string;
+          updated_at?: string;
+          user?: { login?: string };
+        };
+        const repoJson =
+          repoRes && repoRes.ok
+            ? ((await repoRes.json()) as {
+                language?: string | null;
+                topics?: string[];
+              })
+            : null;
+
+        const num = itemJson.number ?? githubTarget.num;
+        const title = `${itemJson.title ?? `${githubTarget.owner}/${githubTarget.repo}`} #${num}`;
+        const authors = itemJson.user?.login ?? githubTarget.owner;
+        const dateStr = itemJson.created_at ?? itemJson.updated_at ?? "";
+        const yearMatch = dateStr.match(/^(\d{4})/);
+        const year = yearMatch
+          ? Number.parseInt(yearMatch[1], 10)
+          : new Date().getFullYear();
+        const sourceUrl =
+          itemJson.html_url ??
+          `https://github.com/${githubTarget.owner}/${githubTarget.repo}/${githubTarget.kind}/${githubTarget.num}`;
+        const rawBody = (itemJson.body ?? "").replace(/\s+/g, " ").trim();
+        const abstract =
+          rawBody.length > 360 ? `${rawBody.slice(0, 357)}...` : rawBody;
+        const tags = Array.from(
+          new Set(
+            [repoJson?.language, ...(repoJson?.topics ?? [])].filter(
+              (t): t is string => Boolean(t && t.trim())
+            )
+          )
+        ).slice(0, 12);
+
+        const bibtex = buildGithubBibtex({
+          owner: githubTarget.owner,
+          repo: githubTarget.repo,
+          title,
+          authors,
+          year,
+          url: sourceUrl,
+        });
+
+        return NextResponse.json({
+          title,
+          authors,
+          year,
+          doi: "",
+          sourceUrl,
+          abstract,
+          tags,
+          bibtex,
+        });
+      } catch {
+        clearTimeout(timer);
+        return NextResponse.json(
+          { error: "GitHub API unreachable. Falling back to manual entry." },
+          { status: 504 }
+        );
+      }
+    }
 
     if (arxivId) {
       const controller = new AbortController();

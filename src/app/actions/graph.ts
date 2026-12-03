@@ -17,7 +17,16 @@ function nowStamp(): string {
 
 const createNodeSchema = z.object({
   workspaceId: z.string().min(1),
-  type: z.enum(["hypothesis", "paper", "dataset", "task"]),
+  type: z.enum([
+    "hypothesis",
+    "paper",
+    "dataset",
+    "task",
+    "service",
+    "api",
+    "spec",
+    "bug",
+  ]),
   label: z.string().trim().min(1, "Label is required").max(160),
   refId: z.string().nullable().optional(),
   posX: z.number().default(180),
@@ -72,7 +81,18 @@ export async function createGraphNode(
 const updateNodeSchema = z.object({
   workspaceId: z.string().min(1),
   nodeId: z.string().min(1),
-  type: z.enum(["hypothesis", "paper", "dataset", "task"]).optional(),
+  type: z
+    .enum([
+      "hypothesis",
+      "paper",
+      "dataset",
+      "task",
+      "service",
+      "api",
+      "spec",
+      "bug",
+    ])
+    .optional(),
   label: z.string().trim().min(1).max(160).optional(),
   refId: z.string().nullable().optional(),
   posX: z.number().optional(),

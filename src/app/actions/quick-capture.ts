@@ -28,7 +28,16 @@ export async function createTaskAction(
 
 const createGraphNodeSchema = z.object({
   workspaceId: z.string().min(1),
-  type: z.enum(["hypothesis", "paper", "dataset", "task"]),
+  type: z.enum([
+    "hypothesis",
+    "paper",
+    "dataset",
+    "task",
+    "service",
+    "api",
+    "spec",
+    "bug",
+  ]),
   label: z.string().trim().min(2, "Label must be at least 2 characters").max(120),
   linkToActive: z.boolean().default(true),
   edgeLabel: z.string().trim().max(40).optional().default("relates to"),

@@ -80,10 +80,14 @@ export function WorkspaceShell({
   const [captureOpen, setCaptureOpen] = useState(false);
   const [teamModalOpen, setTeamModalOpen] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [prevPathname, setPrevPathname] = useState(pathname);
 
-  useEffect(() => {
-    setPendingHref(null);
-  }, [pathname]);
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
+    if (pendingHref !== null) {
+      setPendingHref(null);
+    }
+  }
 
   const handleNavClick = (
     e: React.MouseEvent<HTMLAnchorElement>,

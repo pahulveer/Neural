@@ -62,6 +62,10 @@ const EDGE_LABEL_PRESETS = [
   "supports",
   "contradicts",
   "uses",
+  "calls",
+  "depends on",
+  "fixes",
+  "implements",
   "motivates",
   "validates",
   "tested by",
@@ -680,10 +684,18 @@ function NeuralGraphCanvas({
                     onChange={(e) => setEditType(e.target.value as GraphNodeType)}
                     disabled={!canEdit}
                   >
-                    <option value="hypothesis">Hypothesis</option>
-                    <option value="paper">Paper</option>
-                    <option value="dataset">Dataset</option>
-                    <option value="task">Task</option>
+                    <optgroup label="Research">
+                      <option value="hypothesis">Hypothesis</option>
+                      <option value="paper">Paper</option>
+                      <option value="dataset">Dataset</option>
+                      <option value="task">Task</option>
+                    </optgroup>
+                    <optgroup label="Engineering">
+                      <option value="service">Service</option>
+                      <option value="api">API</option>
+                      <option value="spec">Spec</option>
+                      <option value="bug">Bug</option>
+                    </optgroup>
                   </NeoSelect>
                 </div>
                 <div>
@@ -794,7 +806,7 @@ function NeuralGraphCanvas({
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}
         title="Add Graph Node"
-        subtitle="HYPOTHESIS · PAPER · DATASET · TASK"
+        subtitle="RESEARCH & ENGINEERING NODES"
       >
         <form onSubmit={handleCreateNode} className="space-y-4">
           <div>
@@ -805,10 +817,18 @@ function NeuralGraphCanvas({
               value={newNodeType}
               onChange={(e) => setNewNodeType(e.target.value as GraphNodeType)}
             >
-              <option value="hypothesis">Hypothesis</option>
-              <option value="paper">Paper</option>
-              <option value="dataset">Dataset</option>
-              <option value="task">Task</option>
+              <optgroup label="Research">
+                <option value="hypothesis">Hypothesis</option>
+                <option value="paper">Paper</option>
+                <option value="dataset">Dataset</option>
+                <option value="task">Task</option>
+              </optgroup>
+              <optgroup label="Engineering">
+                <option value="service">Service</option>
+                <option value="api">API</option>
+                <option value="spec">Spec</option>
+                <option value="bug">Bug</option>
+              </optgroup>
             </NeoSelect>
           </div>
           <div>

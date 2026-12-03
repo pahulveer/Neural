@@ -3,11 +3,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
+import rehypeHighlight from "rehype-highlight";
 import rehypeKatex from "rehype-katex";
 import remarkMath from "remark-math";
 import "katex/dist/katex.min.css";
 import {
   Check,
+  Copy,
   FileText,
   Link2,
   Loader2,
@@ -65,6 +67,91 @@ function preprocessMentions(content: string, workspaceId: string): string {
       /(^|[\s(])@(ref-[a-zA-Z0-9_-]+)\b/g,
       `$1[@$2](/w/${workspaceId}/references?ref=$2)`
     );
+}
+
+function extractTextContent(node: React.ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") {
+    return String(node);
+  }
+  if (Array.isArray(node)) {
+    return node.map(extractTextContent).join("");
+  }
+  if (React.isValidElement<{ children?: React.ReactNode }>(node)) {
+    return extractTextContent(node.props.children);
+  }
+  return "";
+}
+
+function extractCodeLanguage(node: React.ReactNode): string {
+  const queue: React.ReactNode[] = [node];
+  while (queue.length > 0) {
+    const item = queue.shift();
+    if (Array.isArray(item)) {
+      queue.push(...item);
+      continue;
+    }
+    if (
+      React.isValidElement<{ className?: string; children?: React.ReactNode }>(
+        item
+      )
+    ) {
+      const cls = item.props.className ?? "";
+      const match = cls.match(/language-([a-zA-Z0-9_+-]+)/);
+      if (match?.[1]) return match[1].toUpperCase();
+      if (item.props.children) queue.push(item.props.children);
+    }
+  }
+  return "CODE";
+}
+
+function NeoCodeBlock({
+  children,
+  onCopy,
+}: {
+  children: React.ReactNode;
+  onCopy: (lang: string) => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const langLabel = extractCodeLanguage(children);
+  const rawText = extractTextContent(children).replace(/\n$/, "");
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(rawText);
+      setCopied(true);
+      onCopy(langLabel);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard API unavailable
+    }
+  };
+
+  return (
+    <div className="neo-inset overflow-hidden my-3">
+      <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-hairline bg-surface/65">
+        <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-ink-muted">
+          {langLabel}
+        </span>
+        <NeoButton
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={handleCopy}
+          className="h-6 px-2 text-[11px] font-mono"
+        >
+          {copied ? (
+            <Check className="w-3 h-3" strokeWidth={2} />
+          ) : (
+            <Copy className="w-3 h-3" strokeWidth={2} />
+          )}
+          <span>{copied ? "Copied" : "Copy"}</span>
+        </NeoButton>
+      </div>
+      <pre className="neo-code-pre p-3 overflow-x-auto font-mono text-xs leading-relaxed m-0">
+        {children}
+      </pre>
+    </div>
+  );
 }
 
 export function LabNotesClient({
@@ -611,7 +698,7 @@ export function LabNotesClient({
                     <article className="prose-neo space-y-3 text-sm text-ink leading-relaxed">
                       <ReactMarkdown
                         remarkPlugins={[remarkMath]}
-                        rehypePlugins={[rehypeKatex]}
+                        rehypePlugins={[rehypeKatex, rehypeHighlight]}
                         components={{
                           h1: ({ children }) => (
                             <h1 className="font-display text-xl font-bold text-ink border-b border-hairline pb-1.5 mt-2">
@@ -643,11 +730,33 @@ export function LabNotesClient({
                               {children}
                             </ol>
                           ),
+                          pre: ({ children }) => (
+                            <NeoCodeBlock
+                              onCopy={(lang) =>
+                                pushToast({
+                                  title: "Code copied",
+                                  detail: lang,
+                                  kind: "success",
+                                })
+                              }
+                            >
+                              {children}
+                            </NeoCodeBlock>
+                          ),
                           code: ({ className, children }) => {
-                            const isBlock = Boolean(className);
+                            const isBlock = Boolean(
+                              className &&
+                                (className.includes("hljs") ||
+                                  className.includes("language-"))
+                            );
                             if (isBlock) {
                               return (
-                                <code className="block neo-inset p-3 font-mono text-xs overflow-x-auto my-2">
+                                <code
+                                  className={cn(
+                                    "font-mono text-xs bg-transparent p-0 border-0",
+                                    className
+                                  )}
+                                >
                                   {children}
                                 </code>
                               );

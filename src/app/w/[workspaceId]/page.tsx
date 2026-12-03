@@ -109,7 +109,6 @@ async function WorkspaceDashboardContent({
     totalMilestones > 0
       ? Math.round((completedMilestones / totalMilestones) * 100)
       : 0;
-  const nextMilestone = milestoneRows.find((m) => !m.completed);
 
   const completedStr = String(completedMilestones).padStart(2, "0");
   const totalStr = String(totalMilestones).padStart(2, "0");
@@ -139,10 +138,6 @@ async function WorkspaceDashboardContent({
           <h1 className="font-display text-2xl font-bold tracking-tight text-ink leading-tight">
             {workspace?.name ?? "Sparse Circuits Study"}
           </h1>
-          <p className="font-mono text-[11px] text-ink-muted mt-1.5 truncate">
-            NEXT //{" "}
-            {(nextMilestone?.title ?? "ALL MILESTONES COMPLETE").toUpperCase()}
-          </p>
         </div>
 
         <div className="space-y-2">

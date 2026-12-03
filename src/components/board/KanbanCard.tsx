@@ -3,12 +3,57 @@
 import React, { useRef } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, MessageSquare } from "lucide-react";
+import { Bug, FileCode2, GripVertical, MessageSquare, Sparkles } from "lucide-react";
 import { useAppPreferences } from "@/components/providers/AppProvider";
 import { NeoAvatar } from "@/components/ui/NeoAvatar";
 import { NeoBadge } from "@/components/ui/NeoBadge";
 import { cn } from "@/lib/utils";
-import type { BoardTask } from "./types";
+import type { BoardTask, TaskType } from "./types";
+
+const TYPE_BADGE_META: Record<
+  Exclude<TaskType, "task">,
+  {
+    label: string;
+    Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+    className: string;
+  }
+> = {
+  bug: {
+    label: "BUG",
+    Icon: Bug,
+    className:
+      "bg-[#F4E6E4] text-[#7D2B24] border-[#96423A] dark:bg-[#2C1D1B] dark:text-[#E59E96] dark:border-[#9E4A42]",
+  },
+  spec: {
+    label: "SPEC",
+    Icon: FileCode2,
+    className:
+      "bg-[#E6ECF2] text-[#2B4C6F] border-[#3B5E85] dark:bg-[#1E2630] dark:text-[#9FC0E3] dark:border-[#537AA6]",
+  },
+  feature: {
+    label: "FEATURE",
+    Icon: Sparkles,
+    className:
+      "bg-[#E4EDE7] text-[#224B36] border-[#2E5E45] dark:bg-[#1B2921] dark:text-[#98CFB0] dark:border-[#3D7A5B]",
+  },
+};
+
+function TaskTypeBadge({ type }: { type: TaskType }) {
+  if (type === "task") return null;
+  const meta = TYPE_BADGE_META[type];
+  const Icon = meta.Icon;
+  return (
+    <NeoBadge
+      className={cn(
+        "px-1.5 py-0.5 text-[10px] gap-1 shadow-[0_1px_0_var(--ink)]",
+        meta.className
+      )}
+    >
+      <Icon className="w-3 h-3 shrink-0" strokeWidth={2} />
+      <span>{meta.label}</span>
+    </NeoBadge>
+  );
+}
 
 interface KanbanCardProps {
   task: BoardTask;
@@ -82,12 +127,15 @@ export function KanbanCard({
             {task.code}
           </span>
         </div>
-        {task.priority === "high" && (
-          <NeoBadge variant="ink">HIGH</NeoBadge>
-        )}
-        {task.priority === "low" && (
-          <NeoBadge variant="inset">LOW</NeoBadge>
-        )}
+        <div className="flex items-center gap-1.5">
+          <TaskTypeBadge type={task.type} />
+          {task.priority === "high" && (
+            <NeoBadge variant="ink">HIGH</NeoBadge>
+          )}
+          {task.priority === "low" && (
+            <NeoBadge variant="inset">LOW</NeoBadge>
+          )}
+        </div>
       </div>
 
       <p className="text-[13px] font-medium text-ink leading-snug line-clamp-2 mb-3">
@@ -124,7 +172,10 @@ export function KanbanCardOverlay({ task }: { task: BoardTask }) {
             {task.code}
           </span>
         </div>
-        {task.priority === "high" && <NeoBadge variant="ink">HIGH</NeoBadge>}
+        <div className="flex items-center gap-1.5">
+          <TaskTypeBadge type={task.type} />
+          {task.priority === "high" && <NeoBadge variant="ink">HIGH</NeoBadge>}
+        </div>
       </div>
 
       <p className="text-[13px] font-medium text-ink leading-snug line-clamp-2 mb-3">

@@ -185,6 +185,11 @@ export const tasks = sqliteTable("tasks", {
     .references(() => workspaces.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
   description: text("description").notNull().default(""),
+  type: text("type", {
+    enum: ["task", "bug", "spec", "feature"],
+  })
+    .notNull()
+    .default("task"),
   status: text("status", {
     enum: ["backlog", "in_progress", "review", "done"],
   })
@@ -247,7 +252,16 @@ export const graphNodes = sqliteTable("graph_nodes", {
     .notNull()
     .references(() => workspaces.id, { onDelete: "cascade" }),
   type: text("type", {
-    enum: ["hypothesis", "paper", "dataset", "task"],
+    enum: [
+      "hypothesis",
+      "paper",
+      "dataset",
+      "task",
+      "service",
+      "api",
+      "spec",
+      "bug",
+    ],
   }).notNull(),
   label: text("label").notNull(),
   refId: text("ref_id"),

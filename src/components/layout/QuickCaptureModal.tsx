@@ -11,6 +11,7 @@ import { NeoModal } from "@/components/ui/NeoModal";
 import { NeoButton } from "@/components/ui/NeoButton";
 import { NeoInput, NeoSelect, NeoTextarea } from "@/components/ui/NeoInput";
 import { useToast } from "@/components/ui/NeoToast";
+import type { GraphNodeType } from "@/components/graph/types";
 import { cn } from "@/lib/utils";
 
 type CaptureTab = "node" | "task" | "comment";
@@ -37,14 +38,15 @@ export function QuickCaptureModal({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const [nodeType, setNodeType] = useState<
-    "hypothesis" | "paper" | "dataset" | "task"
-  >("hypothesis");
+  const [nodeType, setNodeType] = useState<GraphNodeType>("hypothesis");
   const [nodeLabel, setNodeLabel] = useState("");
   const [linkToActive, setLinkToActive] = useState(true);
   const [edgeLabel, setEdgeLabel] = useState("supports");
 
   const [taskTitle, setTaskTitle] = useState("");
+  const [taskType, setTaskType] = useState<
+    "task" | "bug" | "spec" | "feature"
+  >("task");
   const [taskStatus, setTaskStatus] = useState<
     "backlog" | "in_progress" | "review" | "done"
   >("backlog");
@@ -58,6 +60,7 @@ export function QuickCaptureModal({
     setError(null);
     setNodeLabel("");
     setTaskTitle("");
+    setTaskType("task");
     setCommentBody("");
     onClose();
   };
@@ -87,6 +90,7 @@ export function QuickCaptureModal({
           workspaceId,
           title: taskTitle,
           description: "",
+          type: taskType,
           status: taskStatus,
           priority: taskPriority,
         });
@@ -164,19 +168,21 @@ export function QuickCaptureModal({
                   id="qc-node-type"
                   value={nodeType}
                   onChange={(e) =>
-                    setNodeType(
-                      e.target.value as
-                        | "hypothesis"
-                        | "paper"
-                        | "dataset"
-                        | "task"
-                    )
+                    setNodeType(e.target.value as GraphNodeType)
                   }
                 >
-                  <option value="hypothesis">Hypothesis</option>
-                  <option value="paper">Paper</option>
-                  <option value="dataset">Dataset</option>
-                  <option value="task">Task</option>
+                  <optgroup label="Research">
+                    <option value="hypothesis">Hypothesis</option>
+                    <option value="paper">Paper</option>
+                    <option value="dataset">Dataset</option>
+                    <option value="task">Task</option>
+                  </optgroup>
+                  <optgroup label="Engineering">
+                    <option value="service">Service</option>
+                    <option value="api">API</option>
+                    <option value="spec">Spec</option>
+                    <option value="bug">Bug</option>
+                  </optgroup>
                 </NeoSelect>
               </div>
 
@@ -234,7 +240,27 @@ export function QuickCaptureModal({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className={labelClass} htmlFor="qc-task-type">
+                    Type
+                  </label>
+                  <NeoSelect
+                    id="qc-task-type"
+                    value={taskType}
+                    onChange={(e) =>
+                      setTaskType(
+                        e.target.value as "task" | "bug" | "spec" | "feature"
+                      )
+                    }
+                  >
+                    <option value="task">Task</option>
+                    <option value="bug">Bug</option>
+                    <option value="spec">Spec</option>
+                    <option value="feature">Feature</option>
+                  </NeoSelect>
+                </div>
+
                 <div>
                   <label className={labelClass} htmlFor="qc-task-status">
                     Status

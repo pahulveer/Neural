@@ -185,6 +185,119 @@
   animation: neo-page-enter 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Neo-Skeuo Highlight.js Palette (Warm Paper & Dark Charcoal) */
+.neo-code-pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  color: var(--ink);
+}
+
+.hljs {
+  background: transparent;
+  color: var(--ink);
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: #7a756d;
+  font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-subst,
+.hljs-deletion {
+  color: #7d2b24;
+  font-weight: 600;
+}
+
+.hljs-string,
+.hljs-doctag,
+.hljs-addition,
+.hljs-regexp {
+  color: #224b36;
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-attr {
+  color: #7a5218;
+}
+
+.hljs-title,
+.hljs-section,
+.hljs-selector-id,
+.hljs-function .hljs-title {
+  color: #2b4c6f;
+  font-weight: 600;
+}
+
+.hljs-type,
+.hljs-built_in,
+.hljs-class .hljs-title,
+.hljs-tag,
+.hljs-name {
+  color: #5b3e6e;
+}
+
+.hljs-operator,
+.hljs-punctuation,
+.hljs-meta {
+  color: #5c564e;
+}
+
+[data-theme="dark"] .hljs-comment,
+[data-theme="dark"] .hljs-quote {
+  color: #8b867d;
+}
+
+[data-theme="dark"] .hljs-keyword,
+[data-theme="dark"] .hljs-selector-tag,
+[data-theme="dark"] .hljs-subst,
+[data-theme="dark"] .hljs-deletion {
+  color: #e59e96;
+}
+
+[data-theme="dark"] .hljs-string,
+[data-theme="dark"] .hljs-doctag,
+[data-theme="dark"] .hljs-addition,
+[data-theme="dark"] .hljs-regexp {
+  color: #98cfb0;
+}
+
+[data-theme="dark"] .hljs-number,
+[data-theme="dark"] .hljs-literal,
+[data-theme="dark"] .hljs-variable,
+[data-theme="dark"] .hljs-template-variable,
+[data-theme="dark"] .hljs-attr {
+  color: #e2bc7d;
+}
+
+[data-theme="dark"] .hljs-title,
+[data-theme="dark"] .hljs-section,
+[data-theme="dark"] .hljs-selector-id,
+[data-theme="dark"] .hljs-function .hljs-title {
+  color: #9fc0e3;
+}
+
+[data-theme="dark"] .hljs-type,
+[data-theme="dark"] .hljs-built_in,
+[data-theme="dark"] .hljs-class .hljs-title,
+[data-theme="dark"] .hljs-tag,
+[data-theme="dark"] .hljs-name {
+  color: #c7aee0;
+}
+
+[data-theme="dark"] .hljs-operator,
+[data-theme="dark"] .hljs-punctuation,
+[data-theme="dark"] .hljs-meta {
+  color: #b3aea5;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .neo-page-transition {
     animation: none;

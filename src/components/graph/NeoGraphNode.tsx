@@ -4,10 +4,14 @@ import React from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import {
   BookOpen,
+  Bug,
   CheckSquare,
   Database,
+  FileCode2,
   Lightbulb,
   Link2,
+  Server,
+  Webhook,
 } from "lucide-react";
 import { NeoBadge } from "@/components/ui/NeoBadge";
 import { cn } from "@/lib/utils";
@@ -31,6 +35,10 @@ const TYPE_META: Record<
   paper: { badge: "PAPER", Icon: BookOpen },
   dataset: { badge: "DATASET", Icon: Database },
   task: { badge: "TASK", Icon: CheckSquare },
+  service: { badge: "SERVICE", Icon: Server },
+  api: { badge: "API", Icon: Webhook },
+  spec: { badge: "SPEC", Icon: FileCode2 },
+  bug: { badge: "BUG", Icon: Bug },
 };
 
 export function NeoGraphNode({

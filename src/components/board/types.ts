@@ -1,5 +1,6 @@
 export type TaskStatus = "backlog" | "in_progress" | "review" | "done";
 export type TaskPriority = "low" | "medium" | "high";
+export type TaskType = "task" | "bug" | "spec" | "feature";
 export type MemberRole = "LEAD" | "DEVELOPER" | "RESEARCHER" | "REVIEWER";
 
 export interface BoardTask {
@@ -7,6 +8,7 @@ export interface BoardTask {
   code: string;
   title: string;
   description: string;
+  type: TaskType;
   status: TaskStatus;
   priority: TaskPriority;
   assigneeUserId: string | null;

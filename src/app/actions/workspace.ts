@@ -5,7 +5,6 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
-  milestones,
   user,
   workspaceInvites,
   workspaceMembers,
@@ -67,14 +66,6 @@ export async function createWorkspaceAction(
     workspaceId,
     userId: currentUser.id,
     role: parsed.data.role,
-  });
-
-  await db.insert(milestones).values({
-    id: createId("ms"),
-    workspaceId,
-    title: "Initialize research protocol & baseline dataset",
-    completed: false,
-    order: 1,
   });
 
   revalidatePath("/projects");

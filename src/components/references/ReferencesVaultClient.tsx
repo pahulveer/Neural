@@ -192,6 +192,7 @@ export function ReferencesVaultClient({
         doi?: string;
         sourceUrl?: string;
         abstract?: string;
+        tags?: string[];
         bibtex?: string;
       };
 
@@ -211,6 +212,10 @@ export function ReferencesVaultClient({
         doi: data.doi ?? prev.doi,
         sourceUrl: data.sourceUrl ?? prev.sourceUrl,
         abstract: data.abstract ?? prev.abstract,
+        tagsText:
+          data.tags && data.tags.length > 0
+            ? data.tags.join(", ")
+            : prev.tagsText,
         bibtex: data.bibtex ?? prev.bibtex,
       }));
       setLookupMessage("Metadata resolved. Review fields and save.");
@@ -494,20 +499,20 @@ export function ReferencesVaultClient({
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editingId ? "Edit Reference" : "Add Reference"}
-        subtitle="DOI · ARXIV · MANUAL ENTRY"
+        subtitle="DOI · ARXIV · GITHUB · MANUAL ENTRY"
         maxWidthClass="max-w-xl"
       >
         <div className="space-y-4">
-          {/* DOI / arXiv Auto-Fetcher */}
+          {/* DOI / arXiv / GitHub Auto-Fetcher */}
           <div className="neo-inset p-3 space-y-2">
             <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-              Auto-Fill via DOI, arXiv ID, or URL
+              Auto-Fill via DOI, arXiv ID, or GitHub URL
             </label>
             <div className="flex items-center gap-2">
               <NeoInput
                 value={lookupInput}
                 onChange={(e) => setLookupInput(e.target.value)}
-                placeholder="e.g., 10.1038/s41586-021-03819-2 or 2305.12345"
+                placeholder="DOI, arXiv ID, or GitHub URL..."
                 className="bg-surface"
               />
               <NeoButton

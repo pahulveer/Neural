@@ -33,6 +33,7 @@ import {
   type MemberRole,
   type TaskPriority,
   type TaskStatus,
+  type TaskType,
 } from "./types";
 
 interface KanbanBoardClientProps {
@@ -70,11 +71,13 @@ export function KanbanBoardClient({
   const [priorityFilter, setPriorityFilter] = useState<"all" | TaskPriority>(
     "all"
   );
+  const [typeFilter, setTypeFilter] = useState<"all" | TaskType>("all");
   const [assigneeFilter, setAssigneeFilter] = useState<string>("all");
 
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newDesc, setNewDesc] = useState("");
+  const [newType, setNewType] = useState<TaskType>("task");
   const [newStatus, setNewStatus] = useState<TaskStatus>("backlog");
   const [newPriority, setNewPriority] = useState<TaskPriority>("medium");
   const [newAssigneeId, setNewAssigneeId] = useState(currentUserId);
@@ -115,12 +118,15 @@ export function KanbanBoardClient({
       if (priorityFilter !== "all" && t.priority !== priorityFilter) {
         return false;
       }
+      if (typeFilter !== "all" && t.type !== typeFilter) {
+        return false;
+      }
       if (assigneeFilter !== "all" && t.assigneeUserId !== assigneeFilter) {
         return false;
       }
       return true;
     });
-  }, [tasks, search, priorityFilter, assigneeFilter]);
+  }, [tasks, search, priorityFilter, typeFilter, assigneeFilter]);
 
   const selectedTask = useMemo(
     () => tasks.find((t) => t.id === selectedTaskId) ?? null,
@@ -245,6 +251,7 @@ export function KanbanBoardClient({
         workspaceId,
         title: newTitle,
         description: newDesc,
+        type: newType,
         status: newStatus,
         priority: newPriority,
         assigneeUserId: newAssigneeId,
@@ -257,6 +264,7 @@ export function KanbanBoardClient({
       setNewTaskOpen(false);
       setNewTitle("");
       setNewDesc("");
+      setNewType("task");
       setNewStatus("backlog");
       router.refresh();
     });
@@ -299,6 +307,28 @@ export function KanbanBoardClient({
                 )}
               >
                 {p}
+              </button>
+            ))}
+          </div>
+
+          <div
+            className="neo-inset p-0.5 flex items-center gap-0.5"
+            role="group"
+            aria-label="Filter by type"
+          >
+            {(["all", "task", "bug", "spec", "feature"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTypeFilter(t)}
+                className={cn(
+                  "px-2.5 py-1 rounded-[6px] font-mono text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer",
+                  typeFilter === t
+                    ? "neo-raised text-ink"
+                    : "text-ink-muted hover:text-ink"
+                )}
+              >
+                {t}
               </button>
             ))}
           </div>
@@ -417,7 +447,26 @@ export function KanbanBoardClient({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="nt-type"
+                className="block font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted mb-1"
+              >
+                Type
+              </label>
+              <NeoSelect
+                id="nt-type"
+                value={newType}
+                onChange={(e) => setNewType(e.target.value as TaskType)}
+              >
+                <option value="task">Task</option>
+                <option value="bug">Bug</option>
+                <option value="spec">Spec</option>
+                <option value="feature">Feature</option>
+              </NeoSelect>
+            </div>
+
             <div>
               <label
                 htmlFor="nt-status"

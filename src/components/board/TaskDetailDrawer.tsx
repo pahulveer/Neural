@@ -30,6 +30,7 @@ import type {
   MemberRole,
   TaskPriority,
   TaskStatus,
+  TaskType,
 } from "./types";
 
 interface TaskDetailDrawerProps {
@@ -216,6 +217,7 @@ function TaskDetailDrawerContent({
 
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description);
+  const [type, setType] = useState<TaskType>(task.type);
   const [status, setStatus] = useState<TaskStatus>(task.status);
   const [priority, setPriority] = useState<TaskPriority>(task.priority);
   const [assigneeUserId, setAssigneeUserId] = useState<string>(
@@ -260,6 +262,7 @@ function TaskDetailDrawerContent({
         taskId: task.id,
         title: trimmedTitle,
         description,
+        type,
         status,
         priority,
         assigneeUserId: assigneeUserId || null,
@@ -568,7 +571,24 @@ function TaskDetailDrawerContent({
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelClass} htmlFor="td-type">
+                  Type
+                </label>
+                <NeoSelect
+                  id="td-type"
+                  disabled={!canEdit}
+                  value={type}
+                  onChange={(e) => setType(e.target.value as TaskType)}
+                >
+                  <option value="task">Task</option>
+                  <option value="bug">Bug</option>
+                  <option value="spec">Spec</option>
+                  <option value="feature">Feature</option>
+                </NeoSelect>
+              </div>
+
               <div>
                 <label className={labelClass} htmlFor="td-status">
                   Status

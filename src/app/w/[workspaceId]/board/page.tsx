@@ -54,6 +54,7 @@ async function BoardPageInner({
     code: t.code,
     title: t.title,
     description: t.description,
+    type: t.type,
     status: t.status,
     priority: t.priority,
     assigneeUserId: t.assigneeUserId,

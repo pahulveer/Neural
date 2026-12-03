@@ -1,4 +1,12 @@
-export type GraphNodeType = "hypothesis" | "paper" | "dataset" | "task";
+export type GraphNodeType =
+  | "hypothesis"
+  | "paper"
+  | "dataset"
+  | "task"
+  | "service"
+  | "api"
+  | "spec"
+  | "bug";
 
 export interface GraphNodeRecord {
   id: string;

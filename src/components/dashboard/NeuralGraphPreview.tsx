@@ -2,9 +2,11 @@
 
 import React, { useState } from "react";
 
+import type { GraphNodeType } from "@/components/graph/types";
+
 export interface PreviewGraphNode {
   id: string;
-  type: "hypothesis" | "paper" | "dataset" | "task";
+  type: GraphNodeType;
   label: string;
   posX: number;
   posY: number;
@@ -66,7 +68,11 @@ export function NeuralGraphPreview({ nodes, edges }: NeuralGraphPreviewProps) {
         {/* Raised circular & square nodes */}
         {nodes.map((node) => {
           const isActive = node.id === activeNode?.id;
-          const isSquare = node.type === "hypothesis" || node.type === "paper";
+          const isSquare =
+            node.type === "hypothesis" ||
+            node.type === "paper" ||
+            node.type === "service" ||
+            node.type === "spec";
           return (
             <g
               key={node.id}
