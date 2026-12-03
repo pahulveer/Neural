@@ -441,8 +441,10 @@ export async function POST(
     );
   }
 
-  const ai = new GoogleGenAI({ apiKey });
-  const model = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
+  const ai = new GoogleGenAI(
+    apiKey.startsWith("AQ.") ? { vertexai: true, apiKey } : { apiKey }
+  );
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
   try {
     if (input.mode === "ask_workspace") {
