@@ -265,14 +265,19 @@ export async function deleteApiEndpoint(
       "RESEARCHER",
     ]);
 
-    await db
+    const deleted = await db
       .delete(apiEndpoints)
       .where(
         and(
           eq(apiEndpoints.id, parsed.data.id),
           eq(apiEndpoints.workspaceId, workspaceId)
         )
-      );
+      )
+      .returning({ id: apiEndpoints.id });
+
+    if (deleted.length === 0) {
+      return { ok: false, error: "Endpoint not found." };
+    }
 
     revalidatePath(`/w/${workspaceId}/api-lab`);
     revalidatePath(`/w/${workspaceId}`);

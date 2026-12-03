@@ -1,13 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import dns from "node:dns/promises";
 import net from "node:net";
+import { Agent, fetch as undiciFetch, type Response as UndiciResponse } from "undici";
 import { z } from "zod";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { requireWorkspaceMember } from "@/lib/workspace-auth";
 
 export const preferredRegion = "bom1";
 
 const MAX_RESPONSE_BYTES = 512 * 1024; // 512 KB
 const REQUEST_TIMEOUT_MS = 10_000;
+const USER_RATE_LIMIT = 20;
+const WORKSPACE_RATE_LIMIT = 60;
+const RATE_WINDOW_MS = 60_000;
+
+const HEADER_NAME_REGEX = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 
 const HOP_BY_HOP_HEADERS = new Set([
   "host",
@@ -25,8 +32,18 @@ const executeSchema = z.object({
   headers: z
     .array(
       z.object({
-        key: z.string().max(200),
-        value: z.string().max(4000),
+        key: z
+          .string()
+          .max(200)
+          .refine((v) => !/[\r\n\0]/.test(v), "Invalid header character")
+          .refine(
+            (v) => v.trim().length === 0 || HEADER_NAME_REGEX.test(v.trim()),
+            "Invalid header name"
+          ),
+        value: z
+          .string()
+          .max(4000)
+          .refine((v) => !/[\r\n\0]/.test(v), "Invalid header character"),
         enabled: z.boolean(),
       })
     )
@@ -36,6 +53,11 @@ const executeSchema = z.object({
   body: z.string().max(100000).optional().default(""),
 });
 
+interface PinnedAddress {
+  address: string;
+  family: 4 | 6;
+}
+
 function isBlockedIpv4(ip: string): boolean {
   const parts = ip.split(".").map((n) => Number.parseInt(n, 10));
   if (parts.length !== 4 || parts.some((p) => Number.isNaN(p) || p < 0 || p > 255)) {
@@ -43,19 +65,12 @@ function isBlockedIpv4(ip: string): boolean {
   }
   const [a, b] = parts;
 
-  // 0.0.0.0/8 (this network)
   if (a === 0) return true;
-  // 10.0.0.0/8 (RFC1918)
   if (a === 10) return true;
-  // 127.0.0.0/8 (loopback)
   if (a === 127) return true;
-  // 169.254.0.0/16 (link-local & cloud metadata)
   if (a === 169 && b === 254) return true;
-  // 172.16.0.0/12 (RFC1918)
   if (a === 172 && b >= 16 && b <= 31) return true;
-  // 192.168.0.0/16 (RFC1918)
   if (a === 192 && b === 168) return true;
-  // 100.64.0.0/10 (CGNAT)
   if (a === 100 && b >= 64 && b <= 127) return true;
 
   return false;
@@ -65,7 +80,6 @@ function isBlockedIp(address: string): boolean {
   const clean = address.trim().toLowerCase();
   if (!clean) return true;
 
-  // Strip IPv6 zone index if present (e.g. fe80::1%eth0)
   const noZone = clean.split("%")[0];
 
   if (net.isIPv4(noZone)) {
@@ -73,23 +87,18 @@ function isBlockedIp(address: string): boolean {
   }
 
   if (net.isIPv6(noZone)) {
-    // :: or ::1
     if (noZone === "::" || noZone === "::1") return true;
 
-    // IPv4-mapped IPv6 (e.g. ::ffff:127.0.0.1)
     if (noZone.startsWith("::ffff:")) {
       const mapped = noZone.slice(7);
       if (net.isIPv4(mapped)) {
         return isBlockedIpv4(mapped);
       }
-      // Hex form ::ffff:7f00:1 etc. -> block to be safe
       return true;
     }
 
-    // fc00::/7 (unique local IPv6: fc.. or fd..)
     if (noZone.startsWith("fc") || noZone.startsWith("fd")) return true;
 
-    // fe80::/10 (link-local IPv6: fe80..febf)
     const firstHextet = Number.parseInt(noZone.split(":")[0] || "0", 16);
     if (!Number.isNaN(firstHextet) && firstHextet >= 0xfe80 && firstHextet <= 0xfebf) {
       return true;
@@ -101,7 +110,11 @@ function isBlockedIp(address: string): boolean {
   return true;
 }
 
-async function assertSafeTargetUrl(rawUrl: string): Promise<URL> {
+async function assertSafeTargetUrl(rawUrl: string): Promise<{
+  url: URL;
+  hostname: string;
+  addresses: PinnedAddress[];
+}> {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
@@ -123,11 +136,16 @@ async function assertSafeTargetUrl(rawUrl: string): Promise<URL> {
     throw new Error("SSRF_BLOCKED_HOST");
   }
 
-  if (net.isIP(hostname) !== 0) {
+  const ipVersion = net.isIP(hostname);
+  if (ipVersion !== 0) {
     if (isBlockedIp(hostname)) {
       throw new Error("SSRF_BLOCKED_IP");
     }
-    return parsed;
+    return {
+      url: parsed,
+      hostname,
+      addresses: [{ address: hostname, family: ipVersion === 6 ? 6 : 4 }],
+    };
   }
 
   let records: Array<{ address: string; family: number }>;
@@ -141,17 +159,22 @@ async function assertSafeTargetUrl(rawUrl: string): Promise<URL> {
     throw new Error("SSRF_DNS_FAILED");
   }
 
+  const addresses: PinnedAddress[] = [];
   for (const record of records) {
     if (isBlockedIp(record.address)) {
       throw new Error("SSRF_BLOCKED_IP");
     }
+    addresses.push({
+      address: record.address,
+      family: record.family === 6 ? 6 : 4,
+    });
   }
 
-  return parsed;
+  return { url: parsed, hostname, addresses };
 }
 
 async function readBodyWithLimit(
-  response: Response,
+  response: UndiciResponse,
   maxBytes: number
 ): Promise<{ text: string; sizeBytes: number; truncated: boolean }> {
   if (!response.body) {
@@ -208,12 +231,48 @@ export async function POST(
 ) {
   const { workspaceId } = await context.params;
 
+  let userId: string;
   try {
-    await requireWorkspaceMember(workspaceId);
+    const { user } = await requireWorkspaceMember(workspaceId, [
+      "LEAD",
+      "DEVELOPER",
+      "RESEARCHER",
+    ]);
+    userId = user.id;
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unauthorized";
     const status = msg === "UNAUTHENTICATED" ? 401 : 403;
     return NextResponse.json({ error: msg }, { status });
+  }
+
+  const userLimit = checkRateLimit(
+    `api-lab:user:${userId}`,
+    USER_RATE_LIMIT,
+    RATE_WINDOW_MS
+  );
+  if (!userLimit.allowed) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait before sending more requests." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(userLimit.retryAfterSeconds) },
+      }
+    );
+  }
+
+  const wsLimit = checkRateLimit(
+    `api-lab:ws:${workspaceId}`,
+    WORKSPACE_RATE_LIMIT,
+    RATE_WINDOW_MS
+  );
+  if (!wsLimit.allowed) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait before sending more requests." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(wsLimit.retryAfterSeconds) },
+      }
+    );
   }
 
   let payload: unknown;
@@ -234,17 +293,27 @@ export async function POST(
   const { method, url, headers, body } = parsedInput.data;
 
   let targetUrl: URL;
+  let targetHostname: string;
+  let pinnedAddresses: PinnedAddress[];
   try {
-    targetUrl = await assertSafeTargetUrl(url);
+    const resolved = await assertSafeTargetUrl(url);
+    targetUrl = resolved.url;
+    targetHostname = resolved.hostname;
+    pinnedAddresses = resolved.addresses;
   } catch (err) {
     const code = err instanceof Error ? err.message : "SSRF_BLOCKED";
+    if (code === "SSRF_DNS_FAILED") {
+      return NextResponse.json(
+        { error: "Could not resolve target host." },
+        { status: 502 }
+      );
+    }
     const messageMap: Record<string, string> = {
       SSRF_INVALID_URL: "Invalid target URL.",
       SSRF_INVALID_PROTOCOL: "Only http:// and https:// URLs are allowed.",
       SSRF_BLOCKED_HOST: "Requests to localhost or local hostnames are blocked.",
       SSRF_BLOCKED_IP:
         "Requests to private, loopback, link-local, or metadata IP ranges are blocked.",
-      SSRF_DNS_FAILED: "Unable to resolve target hostname.",
     };
     return NextResponse.json(
       { error: messageMap[code] ?? "Target URL is not allowed." },
@@ -253,23 +322,54 @@ export async function POST(
   }
 
   const forwardHeaders = new Headers();
-  for (const row of headers) {
-    if (!row.enabled) continue;
-    const key = row.key.trim();
-    if (!key) continue;
-    if (HOP_BY_HOP_HEADERS.has(key.toLowerCase())) continue;
-    forwardHeaders.set(key, row.value);
+  try {
+    for (const row of headers) {
+      if (!row.enabled) continue;
+      const key = row.key.trim();
+      if (!key) continue;
+      if (HOP_BY_HOP_HEADERS.has(key.toLowerCase())) continue;
+      forwardHeaders.set(key, row.value);
+    }
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid request header." },
+      { status: 400 }
+    );
   }
 
   const canHaveBody = method !== "GET";
   const startMs = performance.now();
 
+  const agent = new Agent({
+    connect: {
+      lookup: (lookupHostname, options, callback) => {
+        const cleanLookupHost = lookupHostname
+          .replace(/^\[|\]$/g, "")
+          .toLowerCase();
+        if (cleanLookupHost !== targetHostname) {
+          callback(
+            new Error("SSRF_HOSTNAME_MISMATCH") as NodeJS.ErrnoException,
+            ""
+          );
+          return;
+        }
+        if (options?.all) {
+          callback(null, pinnedAddresses);
+          return;
+        }
+        const first = pinnedAddresses[0];
+        callback(null, first.address, first.family);
+      },
+    },
+  });
+
   try {
-    const res = await fetch(targetUrl.toString(), {
+    const res = await undiciFetch(targetUrl.toString(), {
       method,
       headers: forwardHeaders,
       body: canHaveBody && body.length > 0 ? body : undefined,
       redirect: "error",
+      dispatcher: agent,
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
 
@@ -285,7 +385,8 @@ export async function POST(
     });
 
     const contentType = (res.headers.get("content-type") ?? "").toLowerCase();
-    let isJson = contentType.includes("application/json") || contentType.includes("+json");
+    let isJson =
+      contentType.includes("application/json") || contentType.includes("+json");
     if (!isJson && !truncated && text.trim().length > 0) {
       const trimmed = text.trim();
       if (
@@ -301,6 +402,18 @@ export async function POST(
       }
     }
 
+    console.info(
+      JSON.stringify({
+        event: "api_lab_execute",
+        workspaceId,
+        userId,
+        method,
+        hostname: targetHostname,
+        status: res.status,
+        durationMs,
+      })
+    );
+
     return NextResponse.json({
       ok: res.ok,
       status: res.status,
@@ -314,21 +427,59 @@ export async function POST(
     });
   } catch (err) {
     const durationMs = Math.round(performance.now() - startMs);
-    const message =
-      err instanceof Error
-        ? err.name === "TimeoutError" || err.message.includes("aborted")
-          ? "Request timed out after 10,000ms."
-          : err.message.includes("redirect")
-            ? "Redirects are disabled for SSRF protection."
-            : err.message
-        : "Upstream request failed.";
+    console.error("[api-lab/execute] Upstream error:", err);
+
+    const errName = err instanceof Error ? err.name : "";
+    const errMessage = err instanceof Error ? err.message.toLowerCase() : "";
+    const causeCode =
+      err instanceof Error &&
+      typeof err.cause === "object" &&
+      err.cause !== null &&
+      "code" in err.cause
+        ? String((err.cause as { code?: unknown }).code ?? "")
+        : "";
+
+    let httpStatus = 502;
+    let safeError = "Upstream request failed.";
+
+    if (
+      errName === "TimeoutError" ||
+      errName === "AbortError" ||
+      errMessage.includes("aborted")
+    ) {
+      httpStatus = 504;
+      safeError = "Request timed out after 10,000ms.";
+    } else if (errMessage.includes("redirect")) {
+      httpStatus = 400;
+      safeError = "Redirects are disabled for SSRF protection.";
+    } else if (errMessage.includes("ssrf_hostname_mismatch")) {
+      httpStatus = 400;
+      safeError = "Target hostname mismatch blocked.";
+    } else if (causeCode === "ENOTFOUND" || causeCode === "EAI_AGAIN") {
+      httpStatus = 502;
+      safeError = "Could not resolve target host.";
+    }
+
+    console.info(
+      JSON.stringify({
+        event: "api_lab_execute",
+        workspaceId,
+        userId,
+        method,
+        hostname: targetHostname,
+        status: httpStatus,
+        durationMs,
+      })
+    );
 
     return NextResponse.json(
       {
-        error: message,
+        error: safeError,
         durationMs,
       },
-      { status: 502 }
+      { status: httpStatus }
     );
+  } finally {
+    await agent.close().catch(() => {});
   }
 }

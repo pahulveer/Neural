@@ -205,6 +205,7 @@ export function ApiLabClient({
   }, [endpoints, sidebarFilter]);
 
   const handleSend = useCallback(async () => {
+    if (!canEdit) return;
     const trimmedUrl = url.trim();
     if (
       !trimmedUrl.startsWith("http://") &&
@@ -266,7 +267,7 @@ export function ApiLabClient({
     } finally {
       setSending(false);
     }
-  }, [body, headers, method, pushToast, url, workspaceId]);
+  }, [body, canEdit, headers, method, pushToast, url, workspaceId]);
 
   const handleSave = useCallback(async () => {
     if (!canEdit) return;
@@ -340,13 +341,14 @@ export function ApiLabClient({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        if (!canEdit) return;
         e.preventDefault();
         void handleSend();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleSend]);
+  }, [canEdit, handleSend]);
 
   const handleDeleteConfirm = async () => {
     if (!deletingTarget || !canEdit) return;
@@ -590,8 +592,12 @@ export function ApiLabClient({
                 variant="primary"
                 size="md"
                 onClick={() => void handleSend()}
-                disabled={sending}
-                title="Send Request (⌘Enter)"
+                disabled={!canEdit || sending}
+                title={
+                  canEdit
+                    ? "Send Request (⌘Enter)"
+                    : "Reviewers cannot execute proxy requests"
+                }
               >
                 {sending ? (
                   <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2} />
@@ -600,6 +606,15 @@ export function ApiLabClient({
                 )}
                 <span>{sending ? "Sending…" : "Send"}</span>
               </NeoButton>
+
+              {!canEdit && (
+                <NeoBadge
+                  variant="inset"
+                  title="Reviewers have read-only access in API Lab"
+                >
+                  Read-only
+                </NeoBadge>
+              )}
 
               <NeoButton
                 variant="secondary"

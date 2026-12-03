@@ -87,6 +87,15 @@ interface CommandPaletteModalProps {
   onOpenQuickCapture: () => void;
 }
 
+const EMPTY_RESULTS: SearchResponsePayload = {
+  query: "",
+  tasks: [],
+  labNotes: [],
+  graphNodes: [],
+  references: [],
+  apiEndpoints: [],
+};
+
 export function CommandPaletteModal({
   open,
   onClose,
@@ -100,38 +109,39 @@ export function CommandPaletteModal({
   const [activeIndex, setActiveIndex] = useState(0);
   const [prevOpen, setPrevOpen] = useState(open);
   const [loading, setLoading] = useState(false);
-  const [results, setResults] = useState<SearchResponsePayload>({
-    query: "",
-    tasks: [],
-    labNotes: [],
-    graphNodes: [],
-    references: [],
-    apiEndpoints: [],
-  });
+  const [results, setResults] = useState<SearchResponsePayload>(EMPTY_RESULTS);
 
   if (open !== prevOpen) {
     setPrevOpen(open);
     if (!open) {
       setQuery("");
       setActiveIndex(0);
+      setResults(EMPTY_RESULTS);
     }
   }
 
+  const latestQueryRef = useRef("");
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  useEffect(() => {
+    latestQueryRef.current = query.trim();
+  }, [query]);
 
   useEffect(() => {
     if (!open) return;
 
+    const trimmedQuery = query.trim();
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setLoading(true);
       try {
         const res = await fetch(
-          `/api/workspaces/${workspaceId}/search?q=${encodeURIComponent(query.trim())}`,
+          `/api/workspaces/${workspaceId}/search?q=${encodeURIComponent(trimmedQuery)}`,
           { signal: controller.signal }
         );
         if (!res.ok) return;
         const data = (await res.json()) as SearchResponsePayload;
+        if (latestQueryRef.current !== trimmedQuery) return;
         setResults(data);
         setActiveIndex(0);
       } catch (err) {
@@ -404,7 +414,10 @@ export function CommandPaletteModal({
             data-autofocus
             value={query}
             onChange={(e) => {
-              setQuery(e.target.value);
+              const next = e.target.value;
+              latestQueryRef.current = next.trim();
+              setQuery(next);
+              setResults(EMPTY_RESULTS);
               setActiveIndex(0);
             }}
             placeholder="Search tasks, notes, graph nodes, references, API endpoints, or commands..."
